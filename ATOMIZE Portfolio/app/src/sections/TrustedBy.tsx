@@ -7,7 +7,7 @@ const items = [
   { emoji: '🏗️', nameAr: 'أولاد خضر', nameEn: 'Awlad Khedr' },
   { emoji: '🏢', nameAr: 'العمران للمقاولات', nameEn: 'El-Omran' },
   { emoji: '📖', nameAr: 'منصة مكث', nameEn: 'Mukth Green' },
-  { emoji: '👕', nameAr: 'هيسوير', nameEn: 'Hiswear' },
+  { emoji: '⚡', nameAr: 'نيكسرو للمكملات (NEXRO)', nameEn: 'NEXRO Supplements' },
   { emoji: '⚛️', nameAr: 'React', nameEn: 'React' },
   { emoji: '▲', nameAr: 'Next.js', nameEn: 'Next.js' },
   { emoji: '🔄', nameAr: 'n8n', nameEn: 'n8n' },
