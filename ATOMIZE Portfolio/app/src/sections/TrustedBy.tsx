@@ -8,6 +8,7 @@ const items = [
   { emoji: '🏢', nameAr: 'العمران للمقاولات', nameEn: 'El-Omran' },
   { emoji: '📖', nameAr: 'منصة مكث', nameEn: 'Mukth Green' },
   { emoji: '⚡', nameAr: 'نيكسرو للمكملات (NEXRO)', nameEn: 'NEXRO Supplements' },
+  { emoji: '🩺', nameAr: 'د. إيمان عقباوي (مركز الحياة السعيدة)', nameEn: 'Dr. Iman Aqabawi (Happy Life Center)' },
   { emoji: '⚛️', nameAr: 'React', nameEn: 'React' },
   { emoji: '▲', nameAr: 'Next.js', nameEn: 'Next.js' },
   { emoji: '🔄', nameAr: 'n8n', nameEn: 'n8n' },
