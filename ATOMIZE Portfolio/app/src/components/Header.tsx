@@ -1,203 +1,196 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect, useRef } from 'react'
 import { Menu, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useThemeContext } from '../context/ThemeContext'
 import ThemeSwitcher from './ThemeSwitcher'
 import LanguageToggle from './LanguageToggle'
 import AtomizeLogo from './AtomizeLogo'
-import { socialLinks } from '../data/socials'
 
 const navLinks = [
-  { key: 'services', href: '#services' },
-  { key: 'portfolio', href: '#portfolio' },
-  { key: 'techStack', href: '#tech-stack' },
-  { key: 'process', href: '#process' },
-  { key: 'whyUs', href: '#why-us' },
-  { key: 'contact', href: '#contact' },
+  { key: 'services', href: '#services', id: 'services' },
+  { key: 'portfolio', href: '#portfolio', id: 'portfolio' },
+  { key: 'process', href: '#process', id: 'process' },
+  { key: 'pricing', href: '#pricing', id: 'pricing' },
+  { key: 'faq', href: '#faq', id: 'faq' },
+  { key: 'contact', href: '#contact', id: 'contact' },
 ]
 
 export default function Header() {
   const { t } = useTranslation()
-  const { isRTL } = useThemeContext()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [activeId, setActiveId] = useState<string>('')
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const openBtnRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 40)
-    window.addEventListener('scroll', handleScroll)
+    const handleScroll = () => setScrolled(window.scrollY > 24)
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  // Active section highlight
+  useEffect(() => {
+    const sections = navLinks
+      .map(l => document.getElementById(l.id))
+      .filter((el): el is HTMLElement => Boolean(el))
+
+    if (sections.length === 0) return
+
+    const observer = new IntersectionObserver(
+      entries => {
+        const visible = entries.find(e => e.isIntersecting)
+        if (visible?.target?.id) {
+          setActiveId(visible.target.id)
+        }
+      },
+      { rootMargin: '-25% 0px -60% 0px', threshold: 0 }
+    )
+
+    sections.forEach(s => observer.observe(s))
+    return () => observer.disconnect()
+  }, [])
+
+  // Mobile menu: Esc to close, scroll lock, focus management
+  useEffect(() => {
+    if (!menuOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeBtnRef.current?.focus()
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false)
+        openBtnRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  const closeMenu = () => {
+    setMenuOpen(false)
+    openBtnRef.current?.focus()
+  }
 
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          scrolled
-            ? 'backdrop-blur-md border-b'
-            : 'bg-transparent'
+        className={`fixed top-0 inset-x-0 z-50 transition-colors duration-200 border-b ${
+          scrolled ? 'backdrop-blur-md' : ''
         }`}
-        style={scrolled ? {
-          backgroundColor: 'rgba(var(--bg-rgb, 5,5,5), 0.92)',
-          borderBottomColor: 'var(--border)',
-          backdropFilter: 'blur(16px)',
-          background: 'color-mix(in srgb, var(--bg) 88%, transparent)',
-        } : {}}
+        style={{
+          backgroundColor: scrolled
+            ? 'color-mix(in srgb, var(--bg) 92%, transparent)'
+            : 'var(--bg)',
+          borderBottomColor: scrolled ? 'var(--border)' : 'transparent',
+        }}
       >
-        <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)] h-[72px] flex items-center justify-between gap-4">
-          {/* Official Atomize-AI Brand Logo */}
-          <a href="#" className="shrink-0 group">
-            <AtomizeLogo size={36} />
+        <div className="max-w-[1280px] mx-auto px-[clamp(16px,4vw,48px)] h-[72px] flex items-center justify-between gap-4">
+          <a href="#hero" className="shrink-0 min-h-[44px] flex items-center" aria-label="ATOMIZE">
+            <AtomizeLogo size={34} />
           </a>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-6">
-            {navLinks.map((link) => (
-              <a
-                key={link.key}
-                href={link.href}
-                className="text-[13px] font-semibold transition-colors duration-200 relative group"
-                style={{ color: 'var(--text-sub)', fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif" }}
-                onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
-                onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-sub)')}
-              >
-                {t(`nav.${link.key}`)}
-                <span
-                  className="absolute -bottom-1 left-1/2 w-0 h-[2px] group-hover:w-full group-hover:left-0 transition-all duration-300"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                />
-              </a>
-            ))}
-          </nav>
-
-          {/* Right Controls */}
-          <div className="hidden md:flex items-center gap-3">
-            {/* Social Icons */}
-            <div className="flex items-center gap-2 me-2">
-              {socialLinks.map(({ icon: Icon, href, label }) => (
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-6">
+            {navLinks.map((link) => {
+              const isActive = activeId === link.id
+              return (
                 <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="transition-all duration-200 hover:scale-110 p-1.5 rounded-lg border flex items-center justify-center"
-                  style={{ color: 'var(--text-sub)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.color = 'var(--accent)'
-                    e.currentTarget.style.borderColor = 'var(--border-h)'
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.color = 'var(--text-sub)'
-                    e.currentTarget.style.borderColor = 'var(--border)'
+                  key={link.key}
+                  href={link.href}
+                  aria-current={isActive ? 'location' : undefined}
+                  className="text-[15px] font-medium py-2 transition-colors duration-150 hover:text-[var(--accent)]"
+                  style={{
+                    color: isActive ? 'var(--accent)' : 'var(--text-sub)',
                   }}
                 >
-                  <Icon size={16} />
+                  {t(`nav.${link.key}`)}
                 </a>
-              ))}
-            </div>
+              )
+            })}
+          </nav>
 
+          <div className="hidden md:flex items-center gap-3">
             <LanguageToggle />
             <ThemeSwitcher />
 
             <a
               href="#contact"
-              className="text-[13px] font-extrabold tracking-wide uppercase px-6 py-2.5 rounded-full transition-all duration-300 btn-primary-lime shrink-0 shadow-lg"
-              style={{
-                fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif",
-              }}
+              className="inline-flex items-center justify-center text-[14px] px-5 rounded-full btn-primary-lime shrink-0"
             >
               {t('nav.getStarted')}
             </a>
           </div>
 
-          {/* Mobile Hamburger */}
           <button
-            className="lg:hidden p-2 transition-colors"
-            style={{ color: 'var(--text)' }}
+            ref={openBtnRef}
+            type="button"
+            className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-h)]"
+            style={{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
             onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={t('nav.openMenu')}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
           >
-            <Menu size={24} />
+            <Menu size={22} />
           </button>
         </div>
       </header>
 
-      {/* Mobile Menu */}
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-6"
-            style={{ backgroundColor: 'var(--bg)' }}
-          >
+      {menuOpen && (
+        <div
+          id="mobile-nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('nav.openMenu')}
+          className="fixed inset-0 z-[60] flex flex-col justify-between p-6"
+          style={{ backgroundColor: 'var(--bg)' }}
+        >
+          <div className="flex items-center justify-between">
+            <AtomizeLogo size={34} />
             <button
-              className="absolute top-5 right-5 p-2"
-              style={{ color: 'var(--text)' }}
-              onClick={() => setMenuOpen(false)}
+              ref={closeBtnRef}
+              type="button"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border"
+              style={{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+              onClick={closeMenu}
+              aria-label={t('nav.closeMenu')}
             >
-              <X size={28} />
+              <X size={22} />
             </button>
+          </div>
 
-            {/* Mobile Social Row */}
-            <div className="flex items-center gap-4 mb-2">
-              {socialLinks.map(({ icon: Icon, href, label }) => (
-                <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="transition-all hover:scale-110"
-                  style={{ color: 'var(--text-sub)' }}
-                >
-                  <Icon size={20} />
-                </a>
-              ))}
-            </div>
-
-            {navLinks.map((link, i) => (
-              <motion.a
+          <nav aria-label="Mobile" className="flex flex-col gap-2 my-auto">
+            {navLinks.map((link) => (
+              <a
                 key={link.key}
                 href={link.href}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.07, duration: 0.4, ease: [0.2, 0, 0, 1] }}
-                onClick={() => setMenuOpen(false)}
-                className="text-[28px] font-bold transition-colors duration-200"
-                style={{
-                  fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif",
-                  color: 'var(--text)',
-                }}
-                onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
-                onMouseLeave={e => (e.currentTarget.style.color = 'var(--text)')}
+                onClick={closeMenu}
+                className="text-[20px] font-semibold py-3 px-4 rounded-xl transition-colors hover:bg-[var(--surface)]"
+                style={{ color: activeId === link.id ? 'var(--accent)' : 'var(--text)' }}
               >
                 {t(`nav.${link.key}`)}
-              </motion.a>
+              </a>
             ))}
+          </nav>
 
-            <div className="flex items-center gap-3 mt-4">
+          <div className="flex flex-col gap-4 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center justify-between gap-3">
               <LanguageToggle />
               <ThemeSwitcher />
             </div>
-
-            <motion.a
+            <a
               href="#contact"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.45, duration: 0.4 }}
-              onClick={() => setMenuOpen(false)}
-              className="mt-2 text-[14px] font-bold tracking-[0.05em] uppercase px-8 py-3.5 rounded-full"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--bg)' }}
+              onClick={closeMenu}
+              className="w-full inline-flex items-center justify-center text-[15px] rounded-full btn-primary-lime"
             >
               {t('nav.getStarted')}
-            </motion.a>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </a>
+          </div>
+        </div>
+      )}
     </>
   )
 }

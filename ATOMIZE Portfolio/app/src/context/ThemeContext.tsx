@@ -18,37 +18,56 @@ const ThemeContext = createContext<ThemeContextType | null>(null)
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation()
   const [theme, setThemeState] = useState<Theme>(() => {
-    const saved = localStorage.getItem('atomize-theme')
-    return saved === 'light' ? 'light' : 'dark'
+    try {
+      const saved = localStorage.getItem('atomize-theme')
+      return saved === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
   })
   const [lang, setLang] = useState<Lang>(() => {
-    return (localStorage.getItem('atomize-lang') as Lang) || 'ar'
+    try {
+      const saved = localStorage.getItem('atomize-lang') as Lang | null
+      if (saved === 'ar' || saved === 'en') return saved
+    } catch {
+      // ignore storage errors
+    }
+    return typeof navigator !== 'undefined' && navigator.language?.startsWith('ar') ? 'ar' : 'en'
   })
 
   const isRTL = lang === 'ar'
 
   const setTheme = (t: Theme) => {
     setThemeState(t)
-    localStorage.setItem('atomize-theme', t)
+    try {
+      localStorage.setItem('atomize-theme', t)
+    } catch {
+      // ignore
+    }
   }
 
   const toggleTheme = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
+    setTheme(theme === 'dark' ? 'light' : 'dark')
   }
 
   const toggleLang = () => {
     const next: Lang = lang === 'ar' ? 'en' : 'ar'
     setLang(next)
-    localStorage.setItem('atomize-lang', next)
+    try {
+      localStorage.setItem('atomize-lang', next)
+    } catch {
+      // ignore
+    }
   }
 
-  // Apply theme and lang to <html>
   useEffect(() => {
     const html = document.documentElement
     html.setAttribute('data-theme', theme)
     html.setAttribute('dir', isRTL ? 'rtl' : 'ltr')
     html.setAttribute('lang', lang)
+    document.title = isRTL
+      ? 'ATOMIZE — شركة برمجيات في القاهرة | مواقع، تطبيقات، وأتمتة'
+      : 'ATOMIZE — Software House in Cairo | Web, Mobile & Automation'
     i18n.changeLanguage(lang)
   }, [theme, lang, isRTL, i18n])
 
@@ -59,6 +78,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useThemeContext() {
   const ctx = useContext(ThemeContext)
   if (!ctx) throw new Error('useThemeContext must be used inside ThemeProvider')

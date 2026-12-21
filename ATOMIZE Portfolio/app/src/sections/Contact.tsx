@@ -1,286 +1,351 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { MessageCircle, Mail, Phone, Send } from 'lucide-react'
+import { MessageCircle, Mail, Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useThemeContext } from '../context/ThemeContext'
-import { socialLinks } from '../data/socials'
 
 type Tab = 'consultation' | 'estimation'
 
-function InputField({ label, placeholder, name, type = 'text', isRTL }: {
-  label: string; placeholder: string; name: string; type?: string; isRTL: boolean
-}) {
-  return (
-    <div>
-      <label className="block text-[13px] font-semibold mb-2" style={{ color: 'var(--text-sub)' }}>{label}</label>
-      <input
-        type={type}
-        name={name}
-        placeholder={placeholder}
-        className="w-full px-4 py-3 rounded-xl border text-[14px] outline-none transition-all"
-        style={{
-          backgroundColor: 'var(--surface2)',
-          borderColor: 'var(--border)',
-          color: 'var(--text)',
-          fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif',
-        }}
-        onFocus={e => {
-          e.target.style.borderColor = 'var(--accent)'
-          e.target.style.boxShadow = '0 0 0 3px var(--glow)'
-        }}
-        onBlur={e => {
-          e.target.style.borderColor = 'var(--border)'
-          e.target.style.boxShadow = 'none'
-        }}
-      />
-    </div>
-  )
-}
-
-function SelectField({ label, options, isRTL }: { label: string; options: string[]; isRTL: boolean }) {
-  return (
-    <div>
-      <label className="block text-[13px] font-semibold mb-2" style={{ color: 'var(--text-sub)' }}>{label}</label>
-      <select
-        className="w-full px-4 py-3 rounded-xl border text-[14px] outline-none transition-all"
-        style={{
-          backgroundColor: 'var(--surface2)',
-          borderColor: 'var(--border)',
-          color: 'var(--text)',
-          fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif',
-        }}
-        onFocus={e => { e.target.style.borderColor = 'var(--accent)' }}
-        onBlur={e => { e.target.style.borderColor = 'var(--border)' }}
-      >
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  )
-}
+const CONTACT_WEBHOOK =
+  import.meta.env.VITE_CONTACT_WEBHOOK_URL ||
+  import.meta.env.VITE_OTP_WEBHOOK_URL ||
+  ''
 
 export default function Contact() {
   const { t } = useTranslation()
-  const { isRTL } = useThemeContext()
-  const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
   const [activeTab, setActiveTab] = useState<Tab>('consultation')
-  const [sent, setSent] = useState(false)
-  const [sending, setSending] = useState(false)
+
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [message, setMessage] = useState('')
+  const [service, setService] = useState('')
+  const [budget, setBudget] = useState('')
+  const [timeline, setTimeline] = useState('')
+
+  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle')
+  const [validationError, setValidationError] = useState('')
 
   const serviceOptions = t('contact.form.services', { returnObjects: true }) as string[]
   const budgetOptions = t('contact.form.budgets', { returnObjects: true }) as string[]
   const timelineOptions = t('contact.form.timelines', { returnObjects: true }) as string[]
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setSending(true)
-    const form = e.currentTarget
-    const data = new FormData(form)
-    const body = `Name: ${data.get('name')}\nEmail: ${data.get('email')}\nPhone: ${data.get('phone') || '-'}\nMessage: ${data.get('message') || data.get('brief')}`
-    window.location.href = `mailto:automizeai1@gmail.com?subject=ATOMIZE - ${activeTab === 'consultation' ? 'Free Consultation' : 'Project Estimation'}&body=${encodeURIComponent(body)}`
-    setTimeout(() => { setSending(false); setSent(true) }, 800)
+    setValidationError('')
+
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
+    const trimmedMessage = message.trim()
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+
+    if (!trimmedName || !emailValid || !trimmedMessage) {
+      setValidationError(t('contact.form.validationRequired'))
+      return
+    }
+
+    setStatus('sending')
+
+    const payload = {
+      type: activeTab,
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: phone.trim() || null,
+      service: activeTab === 'estimation' ? service || null : null,
+      budget: activeTab === 'estimation' ? budget || null : null,
+      timeline: activeTab === 'estimation' ? timeline || null : null,
+      message: trimmedMessage,
+      source: 'atomize-portfolio',
+    }
+
+    if (CONTACT_WEBHOOK) {
+      try {
+        const res = await fetch(CONTACT_WEBHOOK, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        setStatus('success')
+        setName('')
+        setEmail('')
+        setPhone('')
+        setMessage('')
+        return
+      } catch {
+        setStatus('error')
+        return
+      }
+    }
+
+    // Fallback when no webhook is configured: open prefilled email client
+    const body = [
+      `Name: ${trimmedName}`,
+      `Email: ${trimmedEmail}`,
+      `Phone: ${phone.trim() || '-'}`,
+      activeTab === 'estimation' && service ? `Service: ${service}` : '',
+      activeTab === 'estimation' && budget ? `Budget: ${budget}` : '',
+      activeTab === 'estimation' && timeline ? `Timeline: ${timeline}` : '',
+      `Message:\n${trimmedMessage}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    window.location.href = `mailto:automizeai1@gmail.com?subject=${encodeURIComponent(
+      `ATOMIZE - ${activeTab === 'consultation' ? 'Inquiry' : 'Project Quote'}`
+    )}&body=${encodeURIComponent(body)}`
+    setStatus('idle')
   }
 
+  const inputClass =
+    'w-full px-4 py-3 rounded-lg border text-[16px] transition-colors bg-[var(--surface2)] border-[var(--border)] text-[var(--text)] focus:border-[var(--accent)]'
+
   return (
-    <section id="contact" className="py-[120px] md:py-[160px]" style={{ backgroundColor: 'var(--surface)' }}>
-      <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)]">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.7 }}
-          className="mb-14"
-        >
-          <p className="text-[11px] font-bold tracking-[0.15em] uppercase mb-4" style={{ color: 'var(--accent)', fontFamily: font }}>
-            {t('contact.label')}
-          </p>
-          <h2 className="text-[clamp(30px,4vw,52px)] font-black leading-[1.1] mb-4" style={{ fontFamily: font, color: 'var(--text)' }}>
+    <section id="contact" className="py-16 md:py-28" style={{ backgroundColor: 'var(--bg)' }}>
+      <div className="max-w-[1280px] mx-auto px-[clamp(16px,4vw,48px)]">
+        <div className="max-w-[640px] mb-12">
+          <h2 className="text-[28px] sm:text-[36px] md:text-[40px] font-bold mb-4">
             {t('contact.title')}
           </h2>
-          <p className="text-[16px] leading-[1.7] max-w-[480px]" style={{ color: 'var(--text-sub)', fontFamily: font }}>
+          <p className="text-[16px] sm:text-[17px]" style={{ color: 'var(--text-sub)' }}>
             {t('contact.subtitle')}
           </p>
-        </motion.div>
+        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-          {/* Form — 3 cols */}
-          <motion.div
-            initial={{ opacity: 0, x: isRTL ? 30 : -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="lg:col-span-3 rounded-2xl border p-8"
-            style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-          >
-            {/* Tabs */}
-            <div className="flex rounded-xl border mb-8 p-1" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
-              {(['consultation', 'estimation'] as Tab[]).map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => { setActiveTab(tab); setSent(false) }}
-                  className="flex-1 py-2.5 rounded-lg text-[13px] font-semibold transition-all"
-                  style={{
-                    fontFamily: font,
-                    backgroundColor: activeTab === tab ? 'var(--accent)' : 'transparent',
-                    color: activeTab === tab ? 'var(--bg)' : 'var(--text-sub)',
-                  }}
-                >
-                  {t(`contact.tabs.${tab}`)}
-                </button>
-              ))}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Form */}
+          <div className="lg:col-span-7 card-surface p-6 sm:p-8">
+            <div
+              className="flex rounded-lg border p-1 mb-7"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
+              role="tablist"
+            >
+              {(['consultation', 'estimation'] as Tab[]).map(tab => {
+                const active = activeTab === tab
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setActiveTab(tab)
+                      setStatus('idle')
+                      setValidationError('')
+                    }}
+                    className="flex-1 min-h-[44px] rounded-md text-[15px] font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--primary-teal)' : 'transparent',
+                      color: active ? '#FFFFFF' : 'var(--text-sub)',
+                    }}
+                  >
+                    {t(`contact.tabs.${tab}`)}
+                  </button>
+                )
+              })}
             </div>
 
-            {sent ? (
-              <div className="text-center py-12">
-                <div className="text-[48px] mb-4">✅</div>
-                <p className="text-[16px] font-semibold" style={{ color: 'var(--text)', fontFamily: font }}>
+            {status === 'success' ? (
+              <div className="py-8" aria-live="polite">
+                <p className="text-[17px] font-semibold mb-4" style={{ color: 'var(--accent)' }}>
                   {t('contact.form.success')}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setStatus('idle')}
+                  className="btn-secondary-blue px-5 rounded-full text-[15px]"
+                >
+                  {t('contact.tabs.consultation')}
+                </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <InputField label={t('contact.form.name')} placeholder={t('contact.form.placeholders.name')} name="name" isRTL={isRTL} />
-                  <InputField label={t('contact.form.email')} placeholder={t('contact.form.placeholders.email')} name="email" type="email" isRTL={isRTL} />
+                  <div>
+                    <label htmlFor="contact-name" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                      {t('contact.form.name')}
+                    </label>
+                    <input
+                      id="contact-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      required
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      placeholder={t('contact.form.placeholders.name')}
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="contact-email" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                      {t('contact.form.email')}
+                    </label>
+                    <input
+                      id="contact-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      placeholder={t('contact.form.placeholders.email')}
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
-                <InputField label={t('contact.form.phone')} placeholder={t('contact.form.placeholders.phone')} name="phone" type="tel" isRTL={isRTL} />
+
+                <div>
+                  <label htmlFor="contact-phone" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                    {t('contact.form.phone')}
+                  </label>
+                  <input
+                    id="contact-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder={t('contact.form.placeholders.phone')}
+                    className={inputClass}
+                  />
+                </div>
 
                 {activeTab === 'estimation' && (
-                  <>
-                    <SelectField label={t('contact.form.service')} options={[t('contact.form.placeholders.service'), ...serviceOptions]} isRTL={isRTL} />
-                    <SelectField label={t('contact.form.budget')} options={[t('contact.form.placeholders.budget'), ...budgetOptions]} isRTL={isRTL} />
-                    <SelectField label={t('contact.form.timeline')} options={[t('contact.form.placeholders.timeline'), ...timelineOptions]} isRTL={isRTL} />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-[13px] font-semibold mb-2" style={{ color: 'var(--text-sub)' }}>{t('contact.form.brief')}</label>
-                      <textarea
-                        name="brief"
-                        placeholder={t('contact.form.placeholders.brief')}
-                        rows={4}
-                        className="w-full px-4 py-3 rounded-xl border text-[14px] outline-none transition-all resize-none"
-                        style={{ backgroundColor: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)', fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif' }}
-                        onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--glow)' }}
-                        onBlur={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.boxShadow = 'none' }}
-                      />
+                      <label htmlFor="contact-service" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                        {t('contact.form.service')}
+                      </label>
+                      <select
+                        id="contact-service"
+                        value={service}
+                        onChange={e => setService(e.target.value)}
+                        className={inputClass}
+                      >
+                        <option value="">{t('contact.form.placeholders.service')}</option>
+                        {serviceOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
                     </div>
-                  </>
+
+                    <div>
+                      <label htmlFor="contact-budget" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                        {t('contact.form.budget')}
+                      </label>
+                      <select
+                        id="contact-budget"
+                        value={budget}
+                        onChange={e => setBudget(e.target.value)}
+                        className={inputClass}
+                      >
+                        <option value="">{t('contact.form.placeholders.budget')}</option>
+                        {budgetOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="contact-timeline" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                        {t('contact.form.timeline')}
+                      </label>
+                      <select
+                        id="contact-timeline"
+                        value={timeline}
+                        onChange={e => setTimeline(e.target.value)}
+                        className={inputClass}
+                      >
+                        <option value="">{t('contact.form.placeholders.timeline')}</option>
+                        {timelineOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                    </div>
+                  </div>
                 )}
 
-                {activeTab === 'consultation' && (
-                  <div>
-                    <label className="block text-[13px] font-semibold mb-2" style={{ color: 'var(--text-sub)' }}>{t('contact.form.message')}</label>
-                    <textarea
-                      name="message"
-                      placeholder={t('contact.form.placeholders.message')}
-                      rows={5}
-                      className="w-full px-4 py-3 rounded-xl border text-[14px] outline-none transition-all resize-none"
-                      style={{ backgroundColor: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)', fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif' }}
-                      onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--glow)' }}
-                      onBlur={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.boxShadow = 'none' }}
-                    />
+                <div>
+                  <label htmlFor="contact-message" className="block text-[14px] font-medium mb-2" style={{ color: 'var(--text-sub)' }}>
+                    {activeTab === 'estimation' ? t('contact.form.brief') : t('contact.form.message')}
+                  </label>
+                  <textarea
+                    id="contact-message"
+                    name="message"
+                    rows={4}
+                    required
+                    value={message}
+                    onChange={e => setMessage(e.target.value)}
+                    placeholder={activeTab === 'estimation' ? t('contact.form.placeholders.brief') : t('contact.form.placeholders.message')}
+                    className={inputClass}
+                  />
+                </div>
+
+                {validationError && (
+                  <p className="text-[14px] font-medium text-red-400" role="alert">
+                    {validationError}
+                  </p>
+                )}
+
+                {status === 'error' && (
+                  <div className="p-4 rounded-lg border border-red-400/50 bg-red-950/30 text-[14px]" role="alert">
+                    <p className="mb-2 text-red-200">{t('contact.form.error')}</p>
+                    <button
+                      type="submit"
+                      className="underline font-semibold text-white"
+                    >
+                      {t('contact.form.retry')}
+                    </button>
                   </div>
                 )}
 
                 <button
                   type="submit"
-                  disabled={sending}
-                  className="w-full flex items-center justify-center gap-2 py-4 rounded-xl text-[14px] font-bold transition-all hover:scale-[1.01] disabled:opacity-70"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--bg)', fontFamily: font }}
+                  disabled={status === 'sending'}
+                  className="w-full sm:w-auto px-8 rounded-full btn-primary-lime text-[16px] disabled:opacity-60"
                 >
-                  {sending ? t('contact.form.submitting') : t('contact.form.submit')}
-                  {!sending && <Send size={15} />}
+                  {status === 'sending' ? t('contact.form.submitting') : t('contact.form.submit')}
                 </button>
               </form>
             )}
-          </motion.div>
+          </div>
 
-          {/* Info panel — 2 cols */}
-          <motion.div
-            initial={{ opacity: 0, x: isRTL ? -30 : 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7, delay: 0.1 }}
-            className="lg:col-span-2 space-y-5"
-          >
-            {/* WhatsApp */}
+          {/* Direct contact channels */}
+          <div className="lg:col-span-5 space-y-4">
             <a
               href="https://wa.me/201112550714"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-4 p-5 rounded-2xl border transition-all duration-200 hover:scale-[1.02] group"
-              style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = '#25D36650'; e.currentTarget.style.boxShadow = '0 0 25px #25D36620' }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}
+              className="card-surface p-5 flex items-center gap-4 hover:border-[var(--accent)]"
             >
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: '#25D36620', color: '#25D366' }}>
-                <MessageCircle size={22} />
-              </div>
+              <MessageCircle size={22} style={{ color: '#25D366' }} aria-hidden="true" />
               <div>
-                <div className="text-[13px] font-bold" style={{ color: 'var(--text)', fontFamily: font }}>{t('contact.info.whatsapp')}</div>
-                <div className="text-[13px] font-mono" style={{ color: '#25D366' }}>+20 111 255 0714</div>
+                <div className="text-[16px] font-semibold">{t('contact.info.whatsapp')}</div>
+                <div className="text-[14px] font-mono" style={{ color: 'var(--text-sub)' }}>+201112550714</div>
               </div>
             </a>
 
-            {/* Email */}
             <a
               href="mailto:automizeai1@gmail.com"
-              className="flex items-center gap-4 p-5 rounded-2xl border transition-all duration-200 hover:scale-[1.02]"
-              style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-h)'; e.currentTarget.style.boxShadow = '0 0 25px var(--glow)' }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}
+              className="card-surface p-5 flex items-center gap-4"
             >
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--surface2)', color: 'var(--accent)' }}>
-                <Mail size={22} />
-              </div>
+              <Mail size={22} style={{ color: 'var(--accent2)' }} aria-hidden="true" />
               <div>
-                <div className="text-[13px] font-bold" style={{ color: 'var(--text)', fontFamily: font }}>{t('contact.info.email')}</div>
-                <div className="text-[13px] font-mono" style={{ color: 'var(--accent)' }}>automizeai1@gmail.com</div>
+                <div className="text-[16px] font-semibold">{t('contact.info.email')}</div>
+                <div className="text-[14px] font-mono" style={{ color: 'var(--text-sub)' }}>automizeai1@gmail.com</div>
               </div>
             </a>
 
-            {/* Phone */}
             <a
               href="tel:+201112550714"
-              className="flex items-center gap-4 p-5 rounded-2xl border transition-all duration-200 hover:scale-[1.02]"
-              style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-h)'; e.currentTarget.style.boxShadow = '0 0 25px var(--glow)' }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}
+              className="card-surface p-5 flex items-center gap-4"
             >
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--surface2)', color: 'var(--accent)' }}>
-                <Phone size={22} />
-              </div>
+              <Phone size={22} style={{ color: 'var(--primary-teal)' }} aria-hidden="true" />
               <div>
-                <div className="text-[13px] font-bold" style={{ color: 'var(--text)', fontFamily: font }}>{t('contact.info.call')}</div>
-                <div className="text-[13px] font-mono" style={{ color: 'var(--accent)' }}>+201112550714</div>
+                <div className="text-[16px] font-semibold">{t('contact.info.call')}</div>
+                <div className="text-[14px] font-mono" style={{ color: 'var(--text-sub)' }}>+201112550714</div>
               </div>
             </a>
 
-            {/* Response time badge */}
-            <div className="flex items-center gap-2 px-4 py-3 rounded-xl border" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
-              <span className="w-2 h-2 rounded-full animate-pulse shrink-0" style={{ backgroundColor: '#00D68F' }} />
-              <span className="text-[13px]" style={{ color: 'var(--text-sub)', fontFamily: font }}>
-                {t('contact.info.responseTime')}
-              </span>
-            </div>
-
-            {/* Social links */}
-            <div className="flex items-center gap-3 pt-2">
-              {socialLinks.map(({ icon: Icon, label, href }) => (
-                <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-xl border flex items-center justify-center transition-all hover:scale-110"
-                  style={{ borderColor: 'var(--border)', color: 'var(--text-sub)', backgroundColor: 'var(--surface)' }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-h)'; e.currentTarget.style.color = 'var(--accent)' }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--text-sub)' }}
-                >
-                  <Icon size={18} />
-                </a>
-              ))}
-            </div>
-          </motion.div>
+            <p className="text-[14px] pt-2" style={{ color: 'var(--text-muted)' }}>
+              {t('contact.info.responseTime')}
+            </p>
+          </div>
         </div>
       </div>
     </section>
