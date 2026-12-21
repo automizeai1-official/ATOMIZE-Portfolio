@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #0B1220;
+    color: #FFFFFF;
+  }
+
+  section[id] {
+    scroll-margin-top: 80px;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #A3E635;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .atom-card {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background-color: #0B1220;
+  }
+
+  .btn-primary {
+    background-color: #A3E635;
+    color: #0B1220;
+    font-weight: 500;
+    border-radius: 8px;
+    transition: opacity 0.15s ease;
+  }
+
+  .btn-primary:hover {
+    opacity: 0.9;
+  }
+
+  .btn-secondary {
+    background-color: transparent;
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    font-weight: 400;
+    border-radius: 8px;
+    transition: border-color 0.15s ease;
+  }
+
+  .btn-secondary:hover {
+    border-color: #FFFFFF;
+  }
+}
