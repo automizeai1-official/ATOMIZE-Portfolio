@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
+import { motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ThemeSwitcher from './ThemeSwitcher'
 import LanguageToggle from './LanguageToggle'
 import AtomizeLogo from './AtomizeLogo'
+import { DURATIONS, EASINGS } from '../motion/tokens'
 
 const navLinks = [
   { key: 'services', href: '#services', id: 'services' },
@@ -17,28 +19,39 @@ const navLinks = [
 export default function Header() {
   const { t } = useTranslation()
   const [scrolled, setScrolled] = useState(false)
+  const [hidden, setHidden] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeId, setActiveId] = useState<string>('')
+  const lastYRef = useRef(0)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
   const openBtnRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 24)
+    const handleScroll = () => {
+      const y = window.scrollY
+      setScrolled(y > 24)
+      if (!menuOpen && y > 140) {
+        if (y - lastYRef.current > 8) setHidden(true)
+        else if (lastYRef.current - y > 8) setHidden(false)
+      } else {
+        setHidden(false)
+      }
+      lastYRef.current = y
+    }
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  }, [menuOpen])
 
-  // Active section highlight
   useEffect(() => {
     const sections = navLinks
-      .map(l => document.getElementById(l.id))
+      .map((l) => document.getElementById(l.id))
       .filter((el): el is HTMLElement => Boolean(el))
 
     if (sections.length === 0) return
 
     const observer = new IntersectionObserver(
-      entries => {
-        const visible = entries.find(e => e.isIntersecting)
+      (entries) => {
+        const visible = entries.find((e) => e.isIntersecting)
         if (visible?.target?.id) {
           setActiveId(visible.target.id)
         }
@@ -46,11 +59,10 @@ export default function Header() {
       { rootMargin: '-25% 0px -60% 0px', threshold: 0 }
     )
 
-    sections.forEach(s => observer.observe(s))
+    sections.forEach((s) => observer.observe(s))
     return () => observer.disconnect()
   }, [])
 
-  // Mobile menu: Esc to close, scroll lock, focus management
   useEffect(() => {
     if (!menuOpen) return
     const prevOverflow = document.body.style.overflow
@@ -78,9 +90,9 @@ export default function Header() {
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-50 transition-colors duration-200 border-b ${
+        className={`fixed top-0 inset-x-0 z-50 transition-all duration-200 border-b ${
           scrolled ? 'backdrop-blur-md' : ''
-        }`}
+        } ${hidden ? '-translate-y-full' : 'translate-y-0'}`}
         style={{
           backgroundColor: scrolled
             ? 'color-mix(in srgb, var(--bg) 92%, transparent)'
@@ -88,9 +100,13 @@ export default function Header() {
           borderBottomColor: scrolled ? 'var(--border)' : 'transparent',
         }}
       >
-        <div className="max-w-[1280px] mx-auto px-[clamp(16px,4vw,48px)] h-[72px] flex items-center justify-between gap-4">
+        <div
+          className={`max-w-[1280px] mx-auto px-[clamp(16px,4vw,48px)] flex items-center justify-between gap-4 transition-[height] duration-200 ${
+            scrolled ? 'h-[62px]' : 'h-[72px]'
+          }`}
+        >
           <a href="#hero" className="shrink-0 min-h-[44px] flex items-center" aria-label="ATOMIZE">
-            <AtomizeLogo size={34} />
+            <AtomizeLogo size={scrolled ? 30 : 34} />
           </a>
 
           <nav aria-label="Primary" className="hidden lg:flex items-center gap-6">
@@ -101,12 +117,18 @@ export default function Header() {
                   key={link.key}
                   href={link.href}
                   aria-current={isActive ? 'location' : undefined}
-                  className="text-[15px] font-medium py-2 transition-colors duration-150 hover:text-[var(--accent)]"
-                  style={{
-                    color: isActive ? 'var(--accent)' : 'var(--text-sub)',
-                  }}
+                  className="relative text-[15px] font-medium py-2 transition-colors duration-150 hover:text-[var(--accent)]"
+                  style={{ color: isActive ? 'var(--text)' : 'var(--text-sub)' }}
                 >
                   {t(`nav.${link.key}`)}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-line"
+                      transition={{ duration: DURATIONS.fast, ease: EASINGS.easeOut }}
+                      className="absolute bottom-0 inset-x-0 h-[2px] rounded-full"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    />
+                  )}
                 </a>
               )
             })}

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://app-automize-ai.vercel.app/sitemap.xml

@@ -1,10 +1,21 @@
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useReducedMotionSafe, useIsCoarsePointer, useIsLowPower } from '../motion/hooks'
 
 const tierKeys = ['quickLaunch', 'fullBuild', 'enterprise'] as const
 
 export default function Pricing() {
   const { t } = useTranslation()
+  const reduced = useReducedMotionSafe()
+  const coarse = useIsCoarsePointer()
+  const lowPower = useIsLowPower()
+
+  const handleSpotlight = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reduced || coarse || lowPower) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--spot-x', `${e.clientX - rect.left}px`)
+    e.currentTarget.style.setProperty('--spot-y', `${e.clientY - rect.top}px`)
+  }
 
   return (
     <section id="pricing" className="py-16 md:py-28" style={{ backgroundColor: 'var(--bg)' }}>
@@ -26,7 +37,8 @@ export default function Pricing() {
             return (
               <div
                 key={key}
-                className="card-surface p-7 flex flex-col"
+                onPointerMove={handleSpotlight}
+                className="card-surface spotlight-card p-7 flex flex-col"
                 style={{
                   borderColor: isMiddle ? 'var(--primary-teal)' : 'var(--border)',
                 }}

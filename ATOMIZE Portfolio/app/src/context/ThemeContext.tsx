@@ -7,7 +7,7 @@ export type Lang = 'ar' | 'en'
 interface ThemeContextType {
   theme: Theme
   setTheme: (t: Theme) => void
-  toggleTheme: () => void
+  toggleTheme: (origin?: { x: number; y: number }) => void
   lang: Lang
   toggleLang: () => void
   isRTL: boolean
@@ -30,7 +30,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const saved = localStorage.getItem('atomize-lang') as Lang | null
       if (saved === 'ar' || saved === 'en') return saved
     } catch {
-      // ignore storage errors
+      // ignore
     }
     return typeof navigator !== 'undefined' && navigator.language?.startsWith('ar') ? 'ar' : 'en'
   })
@@ -46,8 +46,44 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const toggleTheme = () => {
-    setTheme(theme === 'dark' ? 'light' : 'dark')
+  const toggleTheme = (origin?: { x: number; y: number }) => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark'
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> }
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    if (!doc.startViewTransition || reduced || !origin) {
+      setTheme(next)
+      return
+    }
+
+    const endRadius = Math.hypot(
+      Math.max(origin.x, window.innerWidth - origin.x),
+      Math.max(origin.y, window.innerHeight - origin.y)
+    )
+
+    const transition = doc.startViewTransition(() => {
+      setTheme(next)
+    })
+
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${origin.x}px ${origin.y}px)`,
+            `circle(${endRadius}px at ${origin.x}px ${origin.y}px)`,
+          ],
+        },
+        {
+          duration: 380,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        }
+      )
+    })
   }
 
   const toggleLang = () => {

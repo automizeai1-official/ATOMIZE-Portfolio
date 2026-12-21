@@ -1,6 +1,10 @@
 import { useState } from 'react'
-import { MessageCircle, Mail, Phone } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { MessageCircle, Mail, Phone, Loader2, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useThemeContext } from '../context/ThemeContext'
+import { trackEvent } from '../lib/analytics'
+import { DURATIONS, EASINGS } from '../motion/tokens'
 
 type Tab = 'consultation' | 'estimation'
 
@@ -11,6 +15,7 @@ const CONTACT_WEBHOOK =
 
 export default function Contact() {
   const { t } = useTranslation()
+  const { isRTL } = useThemeContext()
   const [activeTab, setActiveTab] = useState<Tab>('consultation')
 
   const [name, setName] = useState('')
@@ -27,6 +32,12 @@ export default function Contact() {
   const serviceOptions = t('contact.form.services', { returnObjects: true }) as string[]
   const budgetOptions = t('contact.form.budgets', { returnObjects: true }) as string[]
   const timelineOptions = t('contact.form.timelines', { returnObjects: true }) as string[]
+
+  const waText = encodeURIComponent(
+    isRTL
+      ? 'مرحباً فريق ATOMIZE، أرغب في مناقشة مشروع جديد.'
+      : 'Hi ATOMIZE team, I would like to discuss a new project.'
+  )
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -64,6 +75,7 @@ export default function Contact() {
           body: JSON.stringify(payload),
         })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        trackEvent('contact_submit_success', { tab: activeTab })
         setStatus('success')
         setName('')
         setEmail('')
@@ -76,7 +88,6 @@ export default function Contact() {
       }
     }
 
-    // Fallback when no webhook is configured: open prefilled email client
     const body = [
       `Name: ${trimmedName}`,
       `Email: ${trimmedEmail}`,
@@ -89,6 +100,7 @@ export default function Contact() {
       .filter(Boolean)
       .join('\n')
 
+    trackEvent('contact_mailto_fallback', { tab: activeTab })
     window.location.href = `mailto:automizeai1@gmail.com?subject=${encodeURIComponent(
       `ATOMIZE - ${activeTab === 'consultation' ? 'Inquiry' : 'Project Quote'}`
     )}&body=${encodeURIComponent(body)}`
@@ -111,14 +123,13 @@ export default function Contact() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Form */}
           <div className="lg:col-span-7 card-surface p-6 sm:p-8">
             <div
               className="flex rounded-lg border p-1 mb-7"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
               role="tablist"
             >
-              {(['consultation', 'estimation'] as Tab[]).map(tab => {
+              {(['consultation', 'estimation'] as Tab[]).map((tab) => {
                 const active = activeTab === tab
                 return (
                   <button
@@ -144,18 +155,30 @@ export default function Contact() {
             </div>
 
             {status === 'success' ? (
-              <div className="py-8" aria-live="polite">
-                <p className="text-[17px] font-semibold mb-4" style={{ color: 'var(--accent)' }}>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: DURATIONS.base, ease: EASINGS.easeOut }}
+                className="py-10 text-center"
+                aria-live="polite"
+              >
+                <div
+                  className="w-12 h-12 rounded-full border-2 mx-auto mb-4 flex items-center justify-center"
+                  style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                >
+                  <Check size={22} aria-hidden="true" />
+                </div>
+                <p className="text-[17px] font-semibold mb-5" style={{ color: 'var(--text)' }}>
                   {t('contact.form.success')}
                 </p>
                 <button
                   type="button"
                   onClick={() => setStatus('idle')}
-                  className="btn-secondary-blue px-5 rounded-full text-[15px]"
+                  className="btn-secondary-blue px-6 rounded-full text-[15px]"
                 >
                   {t('contact.tabs.consultation')}
                 </button>
-              </div>
+              </motion.div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -170,7 +193,7 @@ export default function Contact() {
                       autoComplete="name"
                       required
                       value={name}
-                      onChange={e => setName(e.target.value)}
+                      onChange={(e) => setName(e.target.value)}
                       placeholder={t('contact.form.placeholders.name')}
                       className={inputClass}
                     />
@@ -187,7 +210,7 @@ export default function Contact() {
                       autoComplete="email"
                       required
                       value={email}
-                      onChange={e => setEmail(e.target.value)}
+                      onChange={(e) => setEmail(e.target.value)}
                       placeholder={t('contact.form.placeholders.email')}
                       className={inputClass}
                     />
@@ -205,7 +228,7 @@ export default function Contact() {
                     inputMode="tel"
                     autoComplete="tel"
                     value={phone}
-                    onChange={e => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(e.target.value)}
                     placeholder={t('contact.form.placeholders.phone')}
                     className={inputClass}
                   />
@@ -220,11 +243,11 @@ export default function Contact() {
                       <select
                         id="contact-service"
                         value={service}
-                        onChange={e => setService(e.target.value)}
+                        onChange={(e) => setService(e.target.value)}
                         className={inputClass}
                       >
                         <option value="">{t('contact.form.placeholders.service')}</option>
-                        {serviceOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                        {serviceOptions.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     </div>
 
@@ -235,11 +258,11 @@ export default function Contact() {
                       <select
                         id="contact-budget"
                         value={budget}
-                        onChange={e => setBudget(e.target.value)}
+                        onChange={(e) => setBudget(e.target.value)}
                         className={inputClass}
                       >
                         <option value="">{t('contact.form.placeholders.budget')}</option>
-                        {budgetOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                        {budgetOptions.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     </div>
 
@@ -250,11 +273,11 @@ export default function Contact() {
                       <select
                         id="contact-timeline"
                         value={timeline}
-                        onChange={e => setTimeline(e.target.value)}
+                        onChange={(e) => setTimeline(e.target.value)}
                         className={inputClass}
                       >
                         <option value="">{t('contact.form.placeholders.timeline')}</option>
-                        {timelineOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                        {timelineOptions.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     </div>
                   </div>
@@ -270,7 +293,7 @@ export default function Contact() {
                     rows={4}
                     required
                     value={message}
-                    onChange={e => setMessage(e.target.value)}
+                    onChange={(e) => setMessage(e.target.value)}
                     placeholder={activeTab === 'estimation' ? t('contact.form.placeholders.brief') : t('contact.form.placeholders.message')}
                     className={inputClass}
                   />
@@ -285,10 +308,7 @@ export default function Contact() {
                 {status === 'error' && (
                   <div className="p-4 rounded-lg border border-red-400/50 bg-red-950/30 text-[14px]" role="alert">
                     <p className="mb-2 text-red-200">{t('contact.form.error')}</p>
-                    <button
-                      type="submit"
-                      className="underline font-semibold text-white"
-                    >
+                    <button type="submit" className="underline font-semibold text-white">
                       {t('contact.form.retry')}
                     </button>
                   </div>
@@ -297,20 +317,21 @@ export default function Contact() {
                 <button
                   type="submit"
                   disabled={status === 'sending'}
-                  className="w-full sm:w-auto px-8 rounded-full btn-primary-lime text-[16px] disabled:opacity-60"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 rounded-full btn-primary-lime text-[16px] disabled:opacity-60 active:scale-[0.98]"
                 >
-                  {status === 'sending' ? t('contact.form.submitting') : t('contact.form.submit')}
+                  {status === 'sending' && <Loader2 size={17} className="animate-spin" aria-hidden="true" />}
+                  <span>{status === 'sending' ? t('contact.form.submitting') : t('contact.form.submit')}</span>
                 </button>
               </form>
             )}
           </div>
 
-          {/* Direct contact channels */}
           <div className="lg:col-span-5 space-y-4">
             <a
-              href="https://wa.me/201112550714"
+              href={`https://wa.me/201112550714?text=${waText}`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackEvent('whatsapp_click', { location: 'contact' })}
               className="card-surface p-5 flex items-center gap-4 hover:border-[var(--accent)]"
             >
               <MessageCircle size={22} style={{ color: '#25D366' }} aria-hidden="true" />

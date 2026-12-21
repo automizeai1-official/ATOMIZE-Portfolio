@@ -190,6 +190,13 @@
     background: rgba(136, 224, 63, 0.3);
     color: #ffffff;
   }
+
+  /* View Transitions API circular theme reveal */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
 }
 
 /* ─── Utility Classes ────────────────────────────────────────────────────────── */
@@ -213,6 +220,28 @@
 
   .card-surface:hover {
     border-color: var(--border-h);
+  }
+
+  /* Subtle cursor-tracking spotlight (no glow shadow, surface tint only) */
+  .spotlight-card {
+    position: relative;
+    overflow: hidden;
+  }
+  .spotlight-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease-out;
+    background: radial-gradient(
+      380px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(0, 128, 132, 0.11),
+      transparent 70%
+    );
+  }
+  .spotlight-card:hover::before {
+    opacity: 1;
   }
 
   /* Primary CTA button (flat lime in dark, solid teal in light) */

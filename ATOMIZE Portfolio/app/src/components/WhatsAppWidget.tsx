@@ -1,13 +1,23 @@
 import { useTranslation } from 'react-i18next'
+import { useThemeContext } from '../context/ThemeContext'
+import { trackEvent } from '../lib/analytics'
 
 export default function WhatsAppWidget() {
   const { t } = useTranslation()
+  const { isRTL } = useThemeContext()
+
+  const prefilled = encodeURIComponent(
+    isRTL
+      ? 'مرحباً فريق ATOMIZE، أرغب في الاستفسار عن تطوير مشروع.'
+      : 'Hi ATOMIZE team, I would like to ask about building a project.'
+  )
 
   return (
     <a
-      href="https://wa.me/201112550714"
+      href={`https://wa.me/201112550714?text=${prefilled}`}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => trackEvent('whatsapp_click', { location: 'floating_widget' })}
       aria-label={t('whatsapp.tooltip')}
       title={t('whatsapp.tooltip')}
       className="fixed bottom-5 end-5 z-40 flex items-center justify-center w-12 h-12 rounded-full shadow-md transition-colors duration-150 hover:brightness-110"
