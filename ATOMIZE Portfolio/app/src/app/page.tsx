@@ -290,12 +290,32 @@ export default function HomePage() {
             </p>
           </div>
 
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-6 text-[14px] font-normal text-white/75">
-            <a href="#services" className="hover:text-white transition-colors">Services</a>
-            <a href="#work" className="hover:text-white transition-colors">Work</a>
-            <a href="#process" className="hover:text-white transition-colors">Process</a>
-            <a href="#contact" className="hover:text-white transition-colors">Contact</a>
-          </nav>
+          <div className="flex flex-wrap items-center gap-6 text-[14px] font-normal text-white/75">
+            <nav aria-label="Footer" className="flex flex-wrap items-center gap-6">
+              <a href="#services" className="hover:text-white transition-colors">Services</a>
+              <a href="#work" className="hover:text-white transition-colors">Work</a>
+              <a href="#process" className="hover:text-white transition-colors">Process</a>
+              <a href="#contact" className="hover:text-white transition-colors">Contact</a>
+            </nav>
+            <div className="flex items-center gap-4 border-l border-white/[0.12] pl-6">
+              <a
+                href="https://www.instagram.com/atomize.ai/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white transition-colors"
+              >
+                Instagram
+              </a>
+              <a
+                href="https://www.tiktok.com/@atomize.ai"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white transition-colors"
+              >
+                TikTok
+              </a>
+            </div>
+          </div>
         </div>
       </footer>
     </div>
