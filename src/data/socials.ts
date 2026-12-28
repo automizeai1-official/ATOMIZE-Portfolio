@@ -11,7 +11,7 @@ export interface SocialLink {
 export const socialLinks: SocialLink[] = [
   {
     icon: Facebook,
-    href: 'https://www.facebook.com/profile.php?id=61594413912609',
+    href: 'https://www.facebook.com/profile.php?id=61597899690205',
     label: 'Facebook',
   },
   {
