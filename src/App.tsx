@@ -35,8 +35,8 @@ export default function App() {
       <main>
         <Hero />
         <TrustedBy />
-        <Services />
         <Portfolio />
+        <Services />
         <TechStack />
         <HowItWorks />
         <WhyUs />

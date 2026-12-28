@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ShieldCheck, Mail, Phone, User, ArrowRight, RefreshCw, CheckCircle2, Lock } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useThemeContext } from '../context/ThemeContext'
 
 // Webhook URL is read strictly from environment configuration (no hardcoded secret fallback).
@@ -22,6 +23,7 @@ interface OtpResponse {
 }
 
 export default function LeadCaptureModal() {
+  const { t } = useTranslation()
   const { isRTL } = useThemeContext()
   const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
 
@@ -32,8 +34,8 @@ export default function LeadCaptureModal() {
       return false
     }
   })
-  // Open immediately on load unless already verified
-  const [isOpen, setIsOpen] = useState(() => !isVerified)
+  // Start closed on every page load
+  const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<'form' | 'otp' | 'success'>('form')
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -287,24 +289,25 @@ const normalizePhone = (rawPhone: string) => {
 
   return (
     <>
-      {/* Floating Mini Launcher Badge when modal is closed/minimized */}
+      {/* Fixed Side Tab Launcher when modal is closed */}
       <AnimatePresence>
         {!isOpen && !isVerified && (
           <motion.button
+            type="button"
             onClick={() => setIsOpen(true)}
-            initial={{ opacity: 0, scale: 0.5, y: -20, x: isRTL ? -30 : 30 }}
-            animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-            exit={{ opacity: 0, scale: 0.5, y: -20 }}
-            transition={{ type: 'spring', damping: 22, stiffness: 280, delay: 0.15 }}
-            className="fixed top-24 end-4 md:end-6 z-40 group flex items-center gap-2.5 px-4 py-2.5 rounded-full border glass-card shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
+            initial={{ opacity: 0, x: isRTL ? 24 : -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: isRTL ? 24 : -24 }}
+            transition={{ type: 'spring', damping: 24, stiffness: 280, delay: 0.15 }}
+            className="fixed bottom-28 start-0 z-40 group flex flex-col items-center gap-2.5 px-2.5 py-4 rounded-e-2xl glass-card shadow-2xl transition-all duration-300 hover:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
             style={{
-              backgroundColor: 'var(--surface)',
               borderColor: 'var(--border-h)',
-              boxShadow: '0 8px 30px var(--glow-teal)',
+              borderInlineStartWidth: 0,
+              boxShadow: '0 8px 40px rgba(0,0,0,0.18), 0 0 30px var(--glow-teal)',
             }}
-            aria-label="Open Registration"
+            aria-label={t('sticky.cta')}
           >
-            <span className="relative flex h-2.5 w-2.5">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
               <span
                 className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
                 style={{ backgroundColor: 'var(--accent)' }}
@@ -314,12 +317,16 @@ const normalizePhone = (rawPhone: string) => {
                 style={{ backgroundColor: 'var(--accent)' }}
               />
             </span>
-            <ShieldCheck size={16} style={{ color: 'var(--accent)' }} className="transition-transform group-hover:scale-110" />
+            <ShieldCheck size={16} style={{ color: 'var(--accent)' }} className="shrink-0 transition-transform group-hover:scale-110" />
             <span
-              className="text-[12px] font-extrabold tracking-wide"
-              style={{ color: 'var(--text)', fontFamily: font }}
+              className={`text-[12px] font-extrabold tracking-wide whitespace-nowrap ${isRTL ? '' : 'rotate-180'}`}
+              style={{
+                color: 'var(--text)',
+                fontFamily: font,
+                writingMode: 'vertical-rl',
+              }}
             >
-              {isRTL ? 'تسجيل وتوثيق الحساب' : 'Register & Verify'}
+              {t('sticky.cta')}
             </span>
           </motion.button>
         )}

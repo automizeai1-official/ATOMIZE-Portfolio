@@ -16,12 +16,12 @@ export const socialLinks: SocialLink[] = [
   },
   {
     icon: Instagram,
-    href: 'https://www.instagram.com/atomize_ai/',
+    href: 'https://www.instagram.com/atomize.ai/',
     label: 'Instagram',
   },
   {
     icon: TikTokIcon,
-    href: 'https://www.tiktok.com/@atomizeai',
+    href: 'https://www.tiktok.com/@atomize.ai',
     label: 'TikTok',
   },
 ]
