@@ -299,7 +299,7 @@ const normalizePhone = (rawPhone: string) => {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: isRTL ? 24 : -24 }}
             transition={{ type: 'spring', damping: 24, stiffness: 280, delay: 0.15 }}
-            className="fixed bottom-28 start-0 z-40 group flex flex-col items-center gap-2.5 px-2.5 py-4 rounded-e-2xl glass-card shadow-2xl transition-all duration-300 hover:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="fixed bottom-44 start-0 z-40 group flex flex-col items-center gap-2.5 px-2.5 py-4 rounded-e-2xl glass-card shadow-2xl transition-all duration-300 hover:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
             style={{
               borderColor: 'var(--border-h)',
               borderInlineStartWidth: 0,
