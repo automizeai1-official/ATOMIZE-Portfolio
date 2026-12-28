@@ -9,8 +9,8 @@ import AtomizeLogo from './AtomizeLogo'
 import { socialLinks } from '../data/socials'
 
 const navLinks = [
-  { key: 'services', href: '#services' },
   { key: 'portfolio', href: '#portfolio' },
+  { key: 'services', href: '#services' },
   { key: 'techStack', href: '#tech-stack' },
   { key: 'process', href: '#process' },
   { key: 'whyUs', href: '#why-us' },

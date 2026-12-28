@@ -18,7 +18,7 @@ export default function Services() {
   const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
 
   return (
-    <section id="services" className="py-[120px] md:py-[160px]" style={{ backgroundColor: 'var(--bg)' }}>
+    <section id="services" className="py-[120px] md:py-[160px] border-y" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
       <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)]">
         {/* Section Header */}
         <motion.div
@@ -57,7 +57,7 @@ export default function Services() {
                   isLarge && i === 0 ? 'lg:col-span-1 md:row-span-1' : ''
                 }`}
                 style={{
-                  backgroundColor: 'var(--surface)',
+                  backgroundColor: 'var(--bg)',
                   borderColor: 'var(--border)',
                 }}
                 onMouseEnter={e => {

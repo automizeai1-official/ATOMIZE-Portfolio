@@ -451,7 +451,7 @@ export default function Portfolio() {
     : projects.filter(p => p.categories.includes(activeFilter as ProjectCategory))
 
   return (
-    <section id="portfolio" className="py-[120px] md:py-[160px]" style={{ backgroundColor: 'var(--surface)' }}>
+    <section id="portfolio" className="py-[120px] md:py-[160px]" style={{ backgroundColor: 'var(--bg)' }}>
       <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)]">
         {/* Header */}
         <motion.div
@@ -487,7 +487,7 @@ export default function Portfolio() {
               className="px-4 py-2 rounded-full text-[12px] font-semibold border transition-all duration-200 flex items-center gap-1.5"
               style={{
                 fontFamily: font,
-                backgroundColor: activeFilter === key ? 'var(--accent)' : 'var(--bg)',
+                backgroundColor: activeFilter === key ? 'var(--accent)' : 'var(--surface)',
                 color: activeFilter === key ? 'var(--bg)' : 'var(--text-sub)',
                 borderColor: activeFilter === key ? 'var(--accent)' : 'var(--border)',
               }}
@@ -519,7 +519,7 @@ export default function Portfolio() {
           className="mt-10 py-3 px-6 rounded-2xl border text-center flex items-center justify-center gap-2 text-[13px] mx-auto max-w-lg"
           style={{
             borderColor: 'var(--border)',
-            backgroundColor: 'var(--bg)',
+            backgroundColor: 'var(--surface)',
             color: 'var(--text-sub)',
             fontFamily: font,
           }}
