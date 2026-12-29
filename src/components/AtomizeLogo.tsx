@@ -138,7 +138,7 @@ export default function AtomizeLogo({
         <span
           className="text-[22px] font-black tracking-tight leading-none"
           style={{
-            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+            fontFamily: "'Cairo', sans-serif",
             color: '#008084',
           }}
         >

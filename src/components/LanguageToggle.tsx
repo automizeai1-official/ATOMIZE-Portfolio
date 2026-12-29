@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useThemeContext } from '../context/ThemeContext'
 
 export default function LanguageToggle() {
@@ -6,29 +5,22 @@ export default function LanguageToggle() {
 
   return (
     <button
+      type="button"
       onClick={toggleLang}
-      className="relative flex items-center gap-0 rounded-full border overflow-hidden text-[12px] font-bold tracking-wider"
+      className="flex items-center rounded-lg border overflow-hidden min-h-[44px] text-[14px] font-semibold"
       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-      aria-label="Toggle language"
+      aria-label={lang === 'ar' ? 'Switch language to English' : 'تبديل اللغة إلى العربية'}
     >
       {(['ar', 'en'] as const).map((l) => (
         <span
           key={l}
-          className="relative px-3 py-1.5 transition-all duration-300 z-10"
+          className="px-3 h-[44px] flex items-center justify-center transition-colors"
           style={{
-            color: lang === l ? 'var(--bg)' : 'var(--text-sub)',
-            fontFamily: l === 'ar' ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif",
+            backgroundColor: lang === l ? 'var(--accent)' : 'transparent',
+            color: lang === l ? 'var(--accent-fg)' : 'var(--text-sub)',
           }}
         >
           {l === 'ar' ? 'ع' : 'EN'}
-          {lang === l && (
-            <motion.span
-              layoutId="lang-pill"
-              className="absolute inset-0 rounded-full z-[-1]"
-              style={{ backgroundColor: 'var(--accent)' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            />
-          )}
         </span>
       ))}
     </button>
