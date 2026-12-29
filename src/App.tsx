@@ -65,8 +65,8 @@ export default function App() {
         {isHome ? (
           <main id="main-content">
             <Hero />
-            <Services />
             <Portfolio />
+            <Services />
             <HowItWorks />
             <WhyUs />
             <Testimonials />

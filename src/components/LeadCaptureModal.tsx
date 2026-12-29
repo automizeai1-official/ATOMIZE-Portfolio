@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { X, ShieldCheck, Mail, Phone, User, ArrowRight, RefreshCw, CheckCircle2, Lock } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useThemeContext } from '../context/ThemeContext'
 
 // Webhook URL is read strictly from environment configuration (no hardcoded secret fallback).
@@ -32,6 +33,7 @@ const normalizePhone = (rawPhone: string) => {
 }
 
 export default function LeadCaptureModal() {
+  const { t } = useTranslation()
   const { isRTL } = useThemeContext()
 
   const [isVerified, setIsVerified] = useState(() => {
@@ -265,19 +267,27 @@ export default function LeadCaptureModal() {
 
   return (
     <>
-      {!isOpen && !isVerified && OTP_WEBHOOK_URL && (
+      {/* Fixed side tab launcher (never auto-opens on load) */}
+      {!isOpen && !isVerified && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 start-6 z-40 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-lg border type-small font-semibold transition-colors hover:border-[var(--accent)]"
+          aria-label={t('sticky.cta')}
+          className="fixed bottom-44 start-0 z-40 flex flex-col items-center justify-center gap-2 min-w-[44px] py-4 px-2 rounded-e-lg border transition-colors hover:border-[var(--accent)]"
           style={{
             backgroundColor: 'var(--surface)',
             borderColor: 'var(--border)',
+            borderInlineStartWidth: 0,
             color: 'var(--text)',
           }}
         >
-          <ShieldCheck size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-          <span>{isRTL ? 'تسجيل وتوثيق الحساب' : 'Register & Verify'}</span>
+          <ShieldCheck size={18} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <span
+            className={`type-small font-semibold whitespace-nowrap ${isRTL ? '' : 'rotate-180'}`}
+            style={{ writingMode: 'vertical-rl' }}
+          >
+            {t('sticky.cta')}
+          </span>
         </button>
       )}
 

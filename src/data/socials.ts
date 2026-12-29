@@ -11,17 +11,17 @@ export interface SocialLink {
 export const socialLinks: SocialLink[] = [
   {
     icon: Facebook,
-    href: 'https://www.facebook.com/profile.php?id=61594413912609',
+    href: 'https://www.facebook.com/profile.php?id=61597899690205',
     label: 'Facebook',
   },
   {
     icon: Instagram,
-    href: 'https://www.instagram.com/atomize_ai/',
+    href: 'https://www.instagram.com/atomize.ai/',
     label: 'Instagram',
   },
   {
     icon: TikTokIcon,
-    href: 'https://www.tiktok.com/@atomizeai',
+    href: 'https://www.tiktok.com/@atomize.ai',
     label: 'TikTok',
   },
 ]

@@ -95,7 +95,7 @@ See [.env.example](.env.example) and [SECURITY.md](SECURITY.md).
 
 - **Email**: [automizeai1@gmail.com](mailto:automizeai1@gmail.com)
 - **WhatsApp / Phone**: [+20 111 255 0714](https://wa.me/201112550714)
-- **Social**: [Facebook](https://www.facebook.com/profile.php?id=61594413912609) · [Instagram](https://www.instagram.com/atomize_ai/) · [TikTok](https://www.tiktok.com/@atomizeai)
+- **Social**: [Facebook](https://www.facebook.com/profile.php?id=61597899690205) · [Instagram](https://www.instagram.com/atomize.ai/) · [TikTok](https://www.tiktok.com/@atomize.ai)
 
 ## License
 

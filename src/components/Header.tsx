@@ -6,8 +6,8 @@ import LanguageToggle from './LanguageToggle'
 import AtomizeLogo from './AtomizeLogo'
 
 const navLinks = [
-  { key: 'services', href: '#services' },
   { key: 'portfolio', href: '#portfolio' },
+  { key: 'services', href: '#services' },
   { key: 'process', href: '#process' },
   { key: 'whyUs', href: '#why-us' },
   { key: 'contact', href: '#contact' },
