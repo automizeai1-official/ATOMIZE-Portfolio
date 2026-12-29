@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowUp } from 'lucide-react'
+import { useThemeContext } from '../context/ThemeContext'
 
 export default function BackToTop() {
+  const { isRTL } = useThemeContext()
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -11,28 +12,21 @@ export default function BackToTop() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+  if (!visible) return null
 
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.button
-          initial={{ opacity: 0, y: 20, scale: 0.8 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.8 }}
-          transition={{ duration: 0.3, ease: [0.2, 0, 0, 1] }}
-          onClick={scrollToTop}
-          className="fixed bottom-28 end-5 z-40 w-11 h-11 rounded-full glass-card flex items-center justify-center shadow-xl transition-all hover:scale-110 active:scale-95"
-          style={{
-            borderColor: 'var(--border-h)',
-            color: 'var(--accent)',
-            boxShadow: '0 0 20px var(--glow-teal)',
-          }}
-          aria-label="Back to top"
-        >
-          <ArrowUp size={18} strokeWidth={2.5} />
-        </motion.button>
-      )}
-    </AnimatePresence>
+    <button
+      type="button"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      className="fixed bottom-24 end-6 z-40 w-12 h-12 rounded-full border flex items-center justify-center transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+      style={{
+        backgroundColor: 'var(--surface)',
+        borderColor: 'var(--border)',
+        color: 'var(--text)',
+      }}
+      aria-label={isRTL ? 'العودة إلى الأعلى' : 'Back to top'}
+    >
+      <ArrowUp size={18} aria-hidden="true" />
+    </button>
   )
 }
