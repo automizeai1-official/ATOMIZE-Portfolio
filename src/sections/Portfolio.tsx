@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
-import { ExternalLink, Github, X, ArrowRight, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { ExternalLink, Github, X, ArrowRight, ChevronLeft, ChevronRight, MessageCircle, Maximize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useThemeContext } from '../context/ThemeContext'
-import { projects, type Project, type ProjectCategory, type ProjectImage } from '../data/portfolio'
+import { projects, type Project, type ProjectCategory } from '../data/portfolio'
 
 const filterKeys: { key: 'all' | ProjectCategory; i18nKey: string }[] = [
   { key: 'all', i18nKey: 'portfolio.filters.all' },
@@ -13,6 +14,7 @@ const filterKeys: { key: 'all' | ProjectCategory; i18nKey: string }[] = [
   { key: 'enterprise', i18nKey: 'portfolio.filters.enterprise' },
 ]
 
+// ─── Browser Frame & Screenshot Component ─────────────────────────────────────
 function ProjectScreenshot({
   project,
   onOpenDrawer,
@@ -20,96 +22,174 @@ function ProjectScreenshot({
   project: Project
   onOpenDrawer: () => void
 }) {
+  const { t } = useTranslation()
   const { isRTL } = useThemeContext()
-  const [loaded, setLoaded] = useState(false)
   const [imageError, setImageError] = useState(false)
 
-  return (
-    <button
-      type="button"
-      onClick={onOpenDrawer}
-      className="relative w-full aspect-[16/10] overflow-hidden border-b block text-start"
-      style={{ backgroundColor: 'var(--surface2)', borderColor: 'var(--border)' }}
-      aria-label={isRTL ? `عرض تفاصيل مشروع ${project.titleAr}` : `View details for ${project.titleEn}`}
-    >
-      {!loaded && !imageError && (
-        <div
-          className="absolute inset-0 flex items-center justify-center type-small"
-          style={{ color: 'var(--text-muted)' }}
-          aria-hidden="true"
-        >
-          {isRTL ? 'جارٍ تحميل الصورة...' : 'Loading image...'}
-        </div>
-      )}
+  const handleImageClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (project.liveUrl) {
+      window.open(project.liveUrl, '_blank', 'noopener,noreferrer')
+    } else {
+      onOpenDrawer()
+    }
+  }
 
-      {!imageError ? (
-        <img
-          src={project.screenshot.src}
-          width={project.screenshot.width}
-          height={project.screenshot.height}
-          alt={project.screenshotAlt}
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setImageError(true)}
-          className={`w-full h-full object-cover object-top transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
-        />
-      ) : (
-        <div
-          className="w-full h-full flex flex-col items-center justify-center gap-2 p-4 type-small"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <Maximize2 size={20} aria-hidden="true" />
-          <span>{isRTL ? 'تعذّر تحميل المعاينة' : 'Preview unavailable'}</span>
+  const hostname = project.liveUrl
+    ? project.liveUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
+    : `${project.id}.internal`
+
+  return (
+    <div
+      onClick={handleImageClick}
+      className="relative w-full h-[220px] bg-black/40 overflow-hidden cursor-pointer group/img flex flex-col"
+      title={project.liveUrl ? (isRTL ? 'اضغط لفتح الموقع مباشرة' : 'Click to open live site') : (isRTL ? 'اضغط لمعاينة المشروع' : 'Click to preview project')}
+    >
+      {/* Mockup browser top-bar */}
+      <div
+        className="h-7 px-3 flex items-center justify-between border-b shrink-0 z-10 transition-colors"
+        style={{
+          backgroundColor: 'rgba(15, 15, 20, 0.95)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-red-500/70 inline-block" />
+          <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/70 inline-block" />
+          <span className="w-2.5 h-2.5 rounded-full bg-green-500/70 inline-block" />
         </div>
-      )}
-    </button>
+        <span
+          className="text-[10px] font-mono truncate max-w-[170px] px-2 py-0.5 rounded opacity-60"
+          style={{ backgroundColor: 'var(--surface2)', color: 'var(--text-sub)' }}
+        >
+          {hostname}
+        </span>
+        <ExternalLink size={11} className="opacity-40 group-hover/img:opacity-100 group-hover/img:text-[var(--accent)] transition-all" />
+      </div>
+
+      {/* Screenshot Container */}
+      <div className="relative w-full flex-1 overflow-hidden bg-black/60">
+        {!imageError && project.screenshotUrl ? (
+          <img
+            src={project.screenshotUrl}
+            alt={project.screenshotAlt}
+            loading="eager"
+            onError={() => setImageError(true)}
+            className="w-full h-full object-cover object-top transition-transform duration-500 group-hover/img:scale-105"
+          />
+        ) : (
+          <div className={`w-full h-full bg-gradient-to-br ${project.gradient} flex items-center justify-center`}>
+            <span className="text-[64px] opacity-70">{project.emoji}</span>
+          </div>
+        )}
+
+        {/* Hover Action Overlay */}
+        <div
+          className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-2 p-3 text-center"
+        >
+          <div
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold shadow-lg transition-transform duration-200 group-hover/img:scale-105"
+            style={{
+              backgroundColor: project.accentColor,
+              color: '#000',
+            }}
+          >
+            {project.liveUrl ? (
+              <>
+                <ExternalLink size={14} />
+                <span>{t('portfolio.viewLive')}</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 size={14} />
+                <span>{isRTL ? 'معاينة شاشات النظام' : 'Preview Project Screens'}</span>
+              </>
+            )}
+          </div>
+          <span className="text-[11px] font-medium text-white/80">
+            {project.liveUrl
+              ? (isRTL ? 'فتح الموقع في نافذة جديدة' : 'Open in new tab')
+              : (isRTL ? 'اضغط لعرض تفاصيل وشاشات الأداة' : 'Click to view full tool screens')}
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }
 
+// ─── Project Card ─────────────────────────────────────────────────────────────
 function ProjectCard({ project, onClick }: { project: Project; onClick: () => void }) {
   const { t } = useTranslation()
   const { isRTL } = useThemeContext()
+  const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
+  const isExtension = project.categories.includes('extension')
 
   return (
-    <article
-      className="rounded-xl border overflow-hidden flex flex-col transition-colors hover:border-[var(--accent)]"
-      style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
+      className="group relative rounded-2xl border overflow-hidden transition-all duration-300 hover:scale-[1.015] flex flex-col"
+      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      onMouseEnter={e => {
+        e.currentTarget.style.borderColor = project.accentColor + '80'
+        e.currentTarget.style.boxShadow = `0 0 40px ${project.accentColor}25`
+      }}
+      onMouseLeave={e => {
+        e.currentTarget.style.borderColor = 'var(--border)'
+        e.currentTarget.style.boxShadow = 'none'
+      }}
     >
+      {/* Visual Screenshot Area */}
       <ProjectScreenshot project={project} onOpenDrawer={onClick} />
 
+      {/* Card Body */}
       <div className="p-6 flex flex-col flex-1">
+        {/* Header Badges */}
         <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-          <p className="type-small font-semibold" style={{ color: 'var(--accent)' }}>
+          <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: project.accentColor, fontFamily: font }}>
             {isRTL ? project.typeAr : project.typeEn}
           </p>
+          {isExtension && (
+            <span
+              className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border flex items-center gap-1"
+              style={{ borderColor: '#25D36660', color: '#25D366', backgroundColor: '#25D36615' }}
+            >
+              <MessageCircle size={10} /> WhatsApp
+            </span>
+          )}
           {project.wip && (
             <span
-              className="text-[12px] font-semibold px-2 py-1 rounded-md border"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-sub)', backgroundColor: 'var(--surface)' }}
+              className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border"
+              style={{ borderColor: project.accentColor + '60', color: project.accentColor, backgroundColor: project.accentColor + '15' }}
             >
               {t('portfolio.wip')}
             </span>
           )}
         </div>
 
-        <h3 className="type-h3 mb-3">
+        {/* Title */}
+        <h3 className="text-[18px] font-bold mb-2 leading-snug" style={{ fontFamily: font, color: 'var(--text)' }}>
           {isRTL ? project.titleAr : project.titleEn}
         </h3>
 
-        <p className="type-small mb-4 flex-1" style={{ color: 'var(--text-sub)' }}>
+        {/* Description */}
+        <p className="text-[13px] leading-[1.65] mb-5 flex-1" style={{ color: 'var(--text-sub)', fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif' }}>
           {isRTL ? project.descAr : project.descEn}
         </p>
 
-        <div className="flex flex-wrap gap-2 mb-6">
-          {project.tags.map((tag) => (
+        {/* Tech Tags */}
+        <div className="flex flex-wrap gap-1.5 mb-5">
+          {project.tags.map(tag => (
             <span
               key={tag}
-              className="text-[12px] font-medium px-2 py-1 rounded-md border bidi-ltr"
+              className="text-[11px] font-medium px-2.5 py-1 rounded-lg border"
               style={{
                 borderColor: 'var(--border)',
                 color: 'var(--text-sub)',
-                backgroundColor: 'var(--surface)',
+                backgroundColor: 'var(--surface2)',
               }}
             >
               {tag}
@@ -117,28 +197,35 @@ function ProjectCard({ project, onClick }: { project: Project; onClick: () => vo
           ))}
         </div>
 
+        {/* Actions Row */}
         <div className="pt-4 border-t flex items-center justify-between gap-3" style={{ borderColor: 'var(--border)' }}>
+          {/* View Details / Case study */}
           <button
-            type="button"
             onClick={onClick}
-            className="inline-flex items-center gap-2 min-h-[44px] type-small font-semibold transition-colors hover:text-[var(--accent)]"
-            style={{ color: 'var(--text)' }}
+            className="flex items-center gap-1.5 text-[13px] font-semibold transition-colors"
+            style={{ color: 'var(--text-sub)', fontFamily: font }}
+            onMouseEnter={e => (e.currentTarget.style.color = project.accentColor)}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-sub)')}
           >
             <span>{t('portfolio.viewCaseStudy')}</span>
-            <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
+            <ArrowRight size={13} className={isRTL ? 'rotate-180' : ''} />
           </button>
 
+          {/* Quick External Link */}
           <div className="flex items-center gap-2">
             {project.githubUrl && (
               <a
                 href={project.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={isRTL ? `مستودع ${project.titleAr} على GitHub` : `${project.titleEn} on GitHub`}
-                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg border transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-sub)', backgroundColor: 'var(--surface)' }}
+                onClick={e => e.stopPropagation()}
+                title="View GitHub Repository"
+                className="p-2 rounded-lg border transition-all hover:scale-105"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-sub)', backgroundColor: 'var(--surface2)' }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#fff')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-sub)')}
               >
-                <Github size={18} aria-hidden="true" />
+                <Github size={14} />
               </a>
             )}
             {project.liveUrl && (
@@ -146,185 +233,176 @@ function ProjectCard({ project, onClick }: { project: Project; onClick: () => vo
                 href={project.liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary inline-flex items-center gap-2 px-4 rounded-lg type-small font-semibold"
+                onClick={e => e.stopPropagation()}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-bold transition-all hover:scale-105"
+                style={{ backgroundColor: project.accentColor, color: '#000' }}
               >
-                <ExternalLink size={14} aria-hidden="true" />
+                <ExternalLink size={12} />
                 <span>{t('portfolio.viewLive')}</span>
               </a>
             )}
           </div>
         </div>
       </div>
-    </article>
+    </motion.div>
   )
 }
 
-function ScreenshotGallery({ screenshots, alt }: { screenshots: ProjectImage[]; alt: string }) {
+// ─── Screenshot Gallery in Drawer ─────────────────────────────────────────────
+function ScreenshotGallery({ screenshots, alt }: { screenshots: string[]; alt?: string }) {
   const { isRTL } = useThemeContext()
   const [idx, setIdx] = useState(0)
   if (!screenshots || screenshots.length === 0) return null
 
-  const current = screenshots[idx]
-
   return (
-    <div className="rounded-xl overflow-hidden border" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface2)' }}>
+    <div className="relative rounded-2xl overflow-hidden border bg-black/80" style={{ borderColor: 'var(--border)' }}>
       <div className="relative aspect-[16/10] w-full overflow-hidden">
-        <a
-          href={current.src}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={isRTL ? 'فتح الصورة بالحجم الكامل' : 'Open full-size image'}
-          className="block w-full h-full"
-        >
-          <img
-            src={current.src}
-            width={current.width}
-            height={current.height}
-            alt={`${alt} (${idx + 1}/${screenshots.length})`}
-            decoding="async"
-            className="w-full h-full object-cover object-top"
-          />
-        </a>
+        <img
+          key={screenshots[idx]}
+          src={screenshots[idx]}
+          alt={`${alt} ${idx + 1}`}
+          className="w-full h-full object-cover object-top cursor-pointer"
+          onClick={() => window.open(screenshots[idx], '_blank', 'noopener,noreferrer')}
+          title={isRTL ? 'اضغط لفتح الصورة بحجمها الأصلي الكامل' : 'Click to open full-size image'}
+        />
 
         {screenshots.length > 1 && (
           <>
             <button
-              type="button"
-              onClick={() => setIdx((i) => (i - 1 + screenshots.length) % screenshots.length)}
-              className="absolute start-3 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center border"
-              style={{ backgroundColor: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-              aria-label={isRTL ? 'الصورة السابقة' : 'Previous image'}
+              onClick={() => setIdx(i => (i - 1 + screenshots.length) % screenshots.length)}
+              className="absolute start-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-transform hover:scale-110"
+              style={{ backgroundColor: 'rgba(0,0,0,0.7)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
+              aria-label="Previous image"
             >
-              <ChevronLeft size={20} aria-hidden="true" />
+              <ChevronLeft size={18} />
             </button>
             <button
-              type="button"
-              onClick={() => setIdx((i) => (i + 1) % screenshots.length)}
-              className="absolute end-3 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center border"
-              style={{ backgroundColor: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-              aria-label={isRTL ? 'الصورة التالية' : 'Next image'}
+              onClick={() => setIdx(i => (i + 1) % screenshots.length)}
+              className="absolute end-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-transform hover:scale-110"
+              style={{ backgroundColor: 'rgba(0,0,0,0.7)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
+              aria-label="Next image"
             >
-              <ChevronRight size={20} aria-hidden="true" />
+              <ChevronRight size={18} />
             </button>
+            {/* Dots */}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 p-1 rounded-full backdrop-blur-md bg-black/50">
+              {screenshots.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setIdx(i)}
+                  className="h-2 rounded-full transition-all"
+                  style={{
+                    backgroundColor: i === idx ? 'var(--accent)' : 'rgba(255,255,255,0.4)',
+                    width: i === idx ? '22px' : '8px',
+                  }}
+                />
+              ))}
+            </div>
           </>
         )}
       </div>
-
-      {screenshots.length > 1 && (
-        <div className="flex items-center justify-between px-4 py-2 border-t type-small" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
-          <span className="bidi-ltr">{`${idx + 1} / ${screenshots.length}`}</span>
-          <span>{isRTL ? 'اضغط على الصورة لفتحها بالحجم الكامل' : 'Click image to view full size'}</span>
-        </div>
-      )}
+      <div className="px-3 py-1.5 text-center text-[10px] text-white/60 bg-black/60 border-t border-white/10">
+        {isRTL ? '💡 اضغط على الصورة لفتحها بالحجم الطبيعي الكامل' : '💡 Click the image to open full size'}
+      </div>
     </div>
   )
 }
 
+// ─── Project Drawer ───────────────────────────────────────────────────────────
 function ProjectDrawer({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation()
   const { isRTL } = useThemeContext()
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
+  const isExtension = project.categories.includes('extension')
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="drawer-project-title"
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:justify-end p-4"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)' }}
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:justify-end p-2 sm:p-4"
+      style={{ backgroundColor: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(12px)' }}
       onClick={onClose}
     >
-      <div
-        className="relative max-h-[92vh] w-full sm:w-[560px] rounded-xl overflow-y-auto border"
-        style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-        onClick={(e) => e.stopPropagation()}
+      <motion.div
+        initial={{ x: isRTL ? '-100%' : '100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: isRTL ? '-100%' : '100%' }}
+        transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+        className="relative h-[94vh] w-full sm:w-[560px] rounded-3xl overflow-y-auto shadow-2xl"
+        style={{ backgroundColor: 'var(--bg)', border: '1px solid var(--border)' }}
+        onClick={e => e.stopPropagation()}
       >
-        <div
-          className="sticky top-0 z-20 flex items-center justify-between gap-4 px-6 py-4 border-b"
-          style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+        {/* Close Button */}
+        <button
+          onClick={onClose}
+          className="absolute top-4 end-4 z-20 w-9 h-9 rounded-full flex items-center justify-center transition-all hover:scale-110"
+          style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}
         >
-          <p className="type-small font-semibold truncate" style={{ color: 'var(--accent)' }}>
-            {isRTL ? project.typeAr : project.typeEn}
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg border shrink-0"
-            style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--border)' }}
-            aria-label={isRTL ? 'إغلاق التفاصيل' : 'Close details'}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+          <X size={18} />
+        </button>
+
+        {/* Gallery / Screenshot Area */}
+        <div className="p-6 pb-2">
+          {project.screenshots && project.screenshots.length > 0 ? (
+            <ScreenshotGallery screenshots={project.screenshots} alt={project.screenshotAlt} />
+          ) : (
+            <div className={`h-[220px] rounded-2xl bg-gradient-to-br ${project.gradient} flex items-center justify-center`}>
+              <span className="text-[80px]">{project.emoji}</span>
+            </div>
+          )}
         </div>
 
-        <div className="p-6 space-y-6">
-          <ScreenshotGallery screenshots={project.screenshots} alt={project.screenshotAlt} />
-
-          <div>
-            <h2 id="drawer-project-title" className="type-h2 mb-3">
-              {isRTL ? project.titleAr : project.titleEn}
-            </h2>
-            <p className="type-body" style={{ color: 'var(--text-sub)' }}>
-              {isRTL ? project.descAr : project.descEn}
+        {/* Content */}
+        <div className="p-7 pt-4">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
+            <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: project.accentColor, fontFamily: font }}>
+              {isRTL ? project.typeAr : project.typeEn}
             </p>
+            {isExtension && (
+              <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border flex items-center gap-1" style={{ borderColor: '#25D36650', color: '#25D366', backgroundColor: '#25D36615' }}>
+                <MessageCircle size={10} /> WhatsApp Extension
+              </span>
+            )}
+            {project.wip && (
+              <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full" style={{ backgroundColor: project.accentColor + '25', color: project.accentColor, border: `1px solid ${project.accentColor}50` }}>
+                {t('portfolio.wip')}
+              </span>
+            )}
           </div>
 
-          {/* Case Study: Problem → Solution → Result */}
-          <div className="space-y-4">
-            <div className="p-4 rounded-lg border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <h3 className="text-[16px] font-bold mb-1" style={{ color: 'var(--text)' }}>
-                {isRTL ? 'المشكلة' : 'The Problem'}
-              </h3>
-              <p className="type-small" style={{ color: 'var(--text-sub)' }}>
-                {isRTL ? project.problemAr : project.problemEn}
-              </p>
-            </div>
-            <div className="p-4 rounded-lg border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <h3 className="text-[16px] font-bold mb-1" style={{ color: 'var(--text)' }}>
-                {isRTL ? 'اللي بنيناه' : 'What We Built'}
-              </h3>
-              <p className="type-small" style={{ color: 'var(--text-sub)' }}>
-                {isRTL ? project.solutionAr : project.solutionEn}
-              </p>
-            </div>
-            <div className="p-4 rounded-lg border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <h3 className="text-[16px] font-bold mb-1" style={{ color: 'var(--text)' }}>
-                {isRTL ? 'النتيجة' : 'The Result'}
-              </h3>
-              <p className="type-small" style={{ color: 'var(--text-sub)' }}>
-                {isRTL ? project.resultAr : project.resultEn}
-              </p>
-            </div>
-          </div>
+          <h2 className="text-[26px] font-black mb-3 leading-tight" style={{ fontFamily: font, color: 'var(--text)' }}>
+            {isRTL ? project.titleAr : project.titleEn}
+          </h2>
 
-          <div className="flex flex-wrap gap-2">
-            {project.tags.map((tag) => (
+          <p className="text-[14px] leading-[1.75] mb-6" style={{ color: 'var(--text-sub)', fontFamily: isRTL ? "'Cairo', sans-serif" : 'Inter, sans-serif' }}>
+            {isRTL ? project.descAr : project.descEn}
+          </p>
+
+          {/* Tags */}
+          <div className="flex flex-wrap gap-2 mb-8">
+            {project.tags.map(tag => (
               <span
                 key={tag}
-                className="text-[12px] px-3 py-1 rounded-md border font-medium bidi-ltr"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-sub)', backgroundColor: 'var(--surface)' }}
+                className="text-[12px] px-3 py-1.5 rounded-xl border font-semibold"
+                style={{ borderColor: project.accentColor + '40', color: project.accentColor, backgroundColor: project.accentColor + '10' }}
               >
                 {tag}
               </span>
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          {/* Live Action Buttons */}
+          <div className="flex flex-wrap gap-3 mb-6">
             {project.liveUrl && (
               <a
                 href={project.liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary inline-flex items-center gap-2 px-6 rounded-lg type-small font-bold"
+                className="flex items-center gap-2 px-6 py-3.5 rounded-xl text-[14px] font-bold transition-all hover:scale-[1.02] shadow-lg"
+                style={{ backgroundColor: project.accentColor, color: '#000' }}
               >
-                <ExternalLink size={16} aria-hidden="true" />
+                <ExternalLink size={16} />
                 <span>{t('portfolio.viewLive')}</span>
               </a>
             )}
@@ -333,96 +411,96 @@ function ProjectDrawer({ project, onClose }: { project: Project; onClose: () => 
                 href={project.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-secondary inline-flex items-center gap-2 px-6 rounded-lg type-small font-semibold"
+                className="flex items-center gap-2 px-6 py-3.5 rounded-xl text-[14px] font-bold border transition-all hover:scale-[1.02]"
+                style={{ borderColor: 'var(--border)', color: 'var(--text)', backgroundColor: 'var(--surface)' }}
               >
-                <Github size={16} aria-hidden="true" />
+                <Github size={16} />
                 <span>{t('portfolio.viewGithub')}</span>
               </a>
             )}
           </div>
 
-          <div className="pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+          {/* CTA */}
+          <div className="pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
             <a
               href="#contact"
               onClick={onClose}
-              className="btn-secondary flex items-center justify-center gap-2 w-full px-6 rounded-lg type-small font-semibold"
+              className="flex items-center justify-center gap-2 w-full px-6 py-4 rounded-xl text-[14px] font-bold border transition-all hover:scale-[1.01]"
+              style={{ borderColor: 'var(--border-h)', color: 'var(--accent)', backgroundColor: 'var(--surface)' }}
             >
               <span>{t('portfolio.startSimilar')}</span>
-              <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
+              <ArrowRight size={15} className={isRTL ? 'rotate-180' : ''} />
             </a>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
+// ─── Main Portfolio Section ───────────────────────────────────────────────────
 export default function Portfolio() {
   const { t } = useTranslation()
   const { isRTL } = useThemeContext()
+  const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
   const [activeFilter, setActiveFilter] = useState<'all' | ProjectCategory>('all')
   const [selected, setSelected] = useState<Project | null>(null)
 
-  const filtered =
-    activeFilter === 'all'
-      ? projects
-      : projects.filter((p) => p.categories.includes(activeFilter))
+  const filtered = activeFilter === 'all'
+    ? projects
+    : projects.filter(p => p.categories.includes(activeFilter as ProjectCategory))
 
   return (
-    <section
-      id="portfolio"
-      className="py-16 border-t"
-      style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-    >
-      <div className="section-container">
-        <div className="mb-8 max-w-[640px]">
-          <h2 className="type-h2 mb-4">{t('portfolio.title')}</h2>
-          <p className="type-body" style={{ color: 'var(--text-sub)' }}>
+    <section id="portfolio" className="py-[120px] md:py-[160px]" style={{ backgroundColor: 'var(--bg)' }}>
+      <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)]">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px' }}
+          transition={{ duration: 0.7 }}
+          className="mb-12 md:mb-16"
+        >
+          <p className="text-[11px] font-bold tracking-[0.15em] uppercase mb-4" style={{ color: 'var(--accent)', fontFamily: font }}>
+            {t('portfolio.label')}
+          </p>
+          <h2 className="text-[clamp(30px,4vw,52px)] font-black leading-[1.1] mb-4" style={{ fontFamily: font, color: 'var(--text)' }}>
+            {t('portfolio.title')}
+          </h2>
+          <p className="text-[16px] leading-[1.7] max-w-[480px]" style={{ color: 'var(--text-sub)', fontFamily: font }}>
             {t('portfolio.subtitle')}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label={t('portfolio.label')}>
-          {filterKeys.map(({ key, i18nKey }) => {
-            const active = activeFilter === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveFilter(key)}
-                className="px-4 min-h-[44px] rounded-lg type-small font-semibold border transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
-                  color: active ? 'var(--accent-fg)' : 'var(--text-sub)',
-                  borderColor: active ? 'var(--accent)' : 'var(--border)',
-                }}
-              >
-                {t(i18nKey)}
-              </button>
-            )
-          })}
-        </div>
-
-        {filtered.length === 0 ? (
-          <div
-            className="p-12 rounded-xl border text-center"
-            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
-            <p className="type-body mb-4" style={{ color: 'var(--text-sub)' }}>
-              {isRTL ? 'لا توجد مشاريع في هذا التصنيف حالياً.' : 'No projects found in this category yet.'}
-            </p>
+        {/* Filter tabs */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="flex flex-wrap gap-2 mb-10"
+        >
+          {filterKeys.map(({ key, i18nKey }) => (
             <button
-              type="button"
-              onClick={() => setActiveFilter('all')}
-              className="btn-secondary px-6 rounded-lg type-small font-semibold"
+              key={key}
+              onClick={() => setActiveFilter(key)}
+              className="px-4 py-2 rounded-full text-[12px] font-semibold border transition-all duration-200 flex items-center gap-1.5"
+              style={{
+                fontFamily: font,
+                backgroundColor: activeFilter === key ? 'var(--accent)' : 'var(--surface)',
+                color: activeFilter === key ? 'var(--bg)' : 'var(--text-sub)',
+                borderColor: activeFilter === key ? 'var(--accent)' : 'var(--border)',
+              }}
             >
-              {t('portfolio.filters.all')}
+              {key === 'extension' && <MessageCircle size={12} />}
+              {t(i18nKey)}
             </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          ))}
+        </motion.div>
+
+        {/* Project Cards Grid */}
+        <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <AnimatePresence mode="popLayout">
             {filtered.map((project) => (
               <ProjectCard
                 key={project.id}
@@ -430,13 +508,37 @@ export default function Portfolio() {
                 onClick={() => setSelected(project)}
               />
             ))}
-          </div>
-        )}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Click indicator banner */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          className="mt-10 py-3 px-6 rounded-2xl border text-center flex items-center justify-center gap-2 text-[13px] mx-auto max-w-lg"
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--text-sub)',
+            fontFamily: font,
+          }}
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+          <span>
+            {isRTL
+              ? 'اضغط على شاشة أي موقع للمعاينة والانتقال المباشر للمشروع لايف 🚀'
+              : 'Click on any project screen to launch the live demo directly 🚀'}
+          </span>
+        </motion.div>
       </div>
 
-      {selected && (
-        <ProjectDrawer project={selected} onClose={() => setSelected(null)} />
-      )}
+      {/* Drawer */}
+      <AnimatePresence>
+        {selected && (
+          <ProjectDrawer project={selected} onClose={() => setSelected(null)} />
+        )}
+      </AnimatePresence>
     </section>
   )
 }

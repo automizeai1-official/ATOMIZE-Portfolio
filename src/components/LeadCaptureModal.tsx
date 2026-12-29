@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { X, ShieldCheck, Mail, Phone, User, ArrowRight, RefreshCw, CheckCircle2, Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useThemeContext } from '../context/ThemeContext'
@@ -21,20 +22,10 @@ interface OtpResponse {
   message?: string
 }
 
-const toEnglishDigits = (str: string) =>
-  str.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString())
-
-const normalizePhone = (rawPhone: string) => {
-  const digits = toEnglishDigits(rawPhone).trim().replace(/[^\d+]/g, '')
-  if (digits.startsWith('01') && digits.length === 11) {
-    return '+2' + digits
-  }
-  return digits
-}
-
 export default function LeadCaptureModal() {
   const { t } = useTranslation()
   const { isRTL } = useThemeContext()
+  const font = isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif"
 
   const [isVerified, setIsVerified] = useState(() => {
     try {
@@ -43,34 +34,32 @@ export default function LeadCaptureModal() {
       return false
     }
   })
-  // Never auto-open over the hero on initial load (preserves LCP & readability)
+  // Start closed on every page load
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<'form' | 'otp' | 'success'>('form')
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
+  // Form State
   const [formData, setFormData] = useState<LeadData>({ name: '', email: '', phone: '' })
+
+  // OTP State (4 digits)
   const [otp, setOtp] = useState(['', '', '', ''])
   const [timer, setTimer] = useState(60)
   const [canResend, setCanResend] = useState(false)
   const otpInputsRef = useRef<(HTMLInputElement | null)[]>([])
 
-  const handleClose = () => setIsOpen(false)
+  // Close modal
+  const handleClose = () => {
+    setIsOpen(false)
+  }
 
-  useEffect(() => {
-    if (!isOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen])
-
+  // OTP Countdown timer
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>
     if (step === 'otp' && timer > 0) {
       interval = setInterval(() => {
-        setTimer((prev) => prev - 1)
+        setTimer(prev => prev - 1)
       }, 1000)
     } else if (timer === 0) {
       setCanResend(true)
@@ -78,6 +67,21 @@ export default function LeadCaptureModal() {
     return () => clearInterval(interval)
   }, [step, timer])
 
+// Helper: Convert Arabic/Eastern digits to standard English digits
+const toEnglishDigits = (str: string) => {
+  return str.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString())
+}
+
+// Normalize phone number (auto prepends +20 if Egyptian 01x format is used)
+const normalizePhone = (rawPhone: string) => {
+  const digits = toEnglishDigits(rawPhone).trim().replace(/[^\d+]/g, '')
+  if (digits.startsWith('01') && digits.length === 11) {
+    return '+2' + digits
+  }
+  return digits
+}
+
+  // Submit Lead & Request OTP via Webhook
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage('')
@@ -91,12 +95,14 @@ export default function LeadCaptureModal() {
       return
     }
 
+    // Basic email check
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       setErrorMessage(isRTL ? 'يرجى إدخال بريد إلكتروني صالح' : 'Please enter a valid email address')
       return
     }
 
+    // Basic phone digits check (minimum 8 digits)
     const phoneDigits = formattedPhone.replace(/\D/g, '')
     if (phoneDigits.length < 8 || phoneDigits.length > 15) {
       setErrorMessage(isRTL ? 'يرجى إدخال رقم واتساب صالح' : 'Please enter a valid WhatsApp phone number')
@@ -115,9 +121,12 @@ export default function LeadCaptureModal() {
     setLoading(true)
 
     try {
+      // Send payload to configured webhook / serverless proxy
       const response = await fetch(OTP_WEBHOOK_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'send_otp',
           name,
@@ -132,16 +141,19 @@ export default function LeadCaptureModal() {
         const resData = (await response.json().catch(() => null)) as OtpResponse | null
         setErrorMessage(
           resData?.message ||
-            (isRTL ? 'تعذر إرسال الرمز، يرجى المحاولة لاحقاً' : 'Failed to send code, please try again')
+          (isRTL ? 'تعذر إرسال الرمز، يرجى المحاولة لاحقاً' : 'Failed to send code, please try again')
         )
         return
       }
 
-      setFormData((prev) => ({ ...prev, name, email, phone: formattedPhone }))
+      // Update phone in state to formatted version
+      setFormData(prev => ({ ...prev, name, email, phone: formattedPhone }))
+
+      // Advance to OTP step
       setStep('otp')
       setTimer(60)
       setCanResend(false)
-      setTimeout(() => otpInputsRef.current[0]?.focus(), 100)
+      setTimeout(() => otpInputsRef.current[0]?.focus(), 200)
     } catch {
       setErrorMessage(isRTL ? 'تعذر إرسال الرمز، يرجى المحاولة لاحقاً' : 'Failed to send code, please try again')
     } finally {
@@ -149,17 +161,20 @@ export default function LeadCaptureModal() {
     }
   }
 
+  // Handle OTP digit changes
   const handleOtpChange = (index: number, rawValue: string) => {
     const value = toEnglishDigits(rawValue)
     if (!/^\d*$/.test(value)) return
     const newOtp = [...otp]
     newOtp[index] = value.slice(-1)
     setOtp(newOtp)
+
     if (value && index < 3) {
       otpInputsRef.current[index + 1]?.focus()
     }
   }
 
+  // Handle OTP paste (e.g. copied from WhatsApp or Email)
   const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault()
     const pasted = toEnglishDigits(e.clipboardData.getData('text')).replace(/\D/g, '').slice(0, 4)
@@ -169,16 +184,19 @@ export default function LeadCaptureModal() {
         newOtp[i] = pasted[i] || ''
       }
       setOtp(newOtp)
-      otpInputsRef.current[Math.min(pasted.length, 3)]?.focus()
+      const focusIndex = Math.min(pasted.length, 3)
+      otpInputsRef.current[focusIndex]?.focus()
     }
   }
 
+  // Handle OTP backspace
   const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !otp[index] && index > 0) {
       otpInputsRef.current[index - 1]?.focus()
     }
   }
 
+  // Verify OTP via Webhook
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage('')
@@ -201,9 +219,12 @@ export default function LeadCaptureModal() {
     setLoading(true)
 
     try {
+      // Verification call to webhook / serverless proxy (fail-closed)
       const response = await fetch(OTP_WEBHOOK_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'verify_otp',
           email: formData.email.trim(),
@@ -218,24 +239,27 @@ export default function LeadCaptureModal() {
       if (!response.ok || resData?.valid === false || resData?.verified === false || resData?.success === false) {
         setErrorMessage(
           resData?.message ||
-            (isRTL ? 'رمز التحقق غير صحيح، يرجى إعادة المحاولة' : 'Invalid code, please try again')
+          (isRTL ? 'رمز التحقق غير صحيح، يرجى إعادة المحاولة' : 'Invalid code, please try again')
         )
         return
       }
 
+      // Store only a non-PII verification flag in localStorage (UX state, not auth)
       localStorage.setItem('atomize_lead_verified', 'true')
       setIsVerified(true)
+
       setStep('success')
-      setTimeout(() => setIsOpen(false), 1800)
+      setTimeout(() => {
+        setIsOpen(false)
+      }, 2200)
     } catch {
-      setErrorMessage(
-        isRTL ? 'تعذر التحقق من الرمز حالياً، يرجى المحاولة لاحقاً' : 'Could not verify code right now, please try again'
-      )
+      setErrorMessage(isRTL ? 'تعذر التحقق من الرمز حالياً، يرجى المحاولة لاحقاً' : 'Could not verify code right now, please try again')
     } finally {
       setLoading(false)
     }
   }
 
+  // Resend OTP
   const handleResend = async () => {
     if (!canResend || !OTP_WEBHOOK_URL) return
     setCanResend(false)
@@ -263,193 +287,235 @@ export default function LeadCaptureModal() {
     }
   }
 
-  if (isVerified && !isOpen) return null
-
   return (
     <>
-      {/* Fixed side tab launcher (never auto-opens on load) */}
-      {!isOpen && !isVerified && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label={t('sticky.cta')}
-          className="fixed bottom-44 start-0 z-40 flex flex-col items-center justify-center gap-2 min-w-[44px] py-4 px-2 rounded-e-lg border transition-colors hover:border-[var(--accent)]"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-            borderInlineStartWidth: 0,
-            color: 'var(--text)',
-          }}
-        >
-          <ShieldCheck size={18} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-          <span
-            className={`type-small font-semibold whitespace-nowrap ${isRTL ? '' : 'rotate-180'}`}
-            style={{ writingMode: 'vertical-rl' }}
+      {/* Fixed Side Tab Launcher when modal is closed */}
+      <AnimatePresence>
+        {!isOpen && !isVerified && (
+          <motion.button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            initial={{ opacity: 0, x: isRTL ? 24 : -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: isRTL ? 24 : -24 }}
+            transition={{ type: 'spring', damping: 24, stiffness: 280, delay: 0.15 }}
+            className="fixed bottom-44 start-0 z-40 group flex flex-col items-center gap-2.5 px-2.5 py-4 rounded-e-2xl glass-card shadow-2xl transition-all duration-300 hover:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            style={{
+              borderColor: 'var(--border-h)',
+              borderInlineStartWidth: 0,
+              boxShadow: '0 8px 40px rgba(0,0,0,0.18), 0 0 30px var(--glow-teal)',
+            }}
+            aria-label={t('sticky.cta')}
           >
-            {t('sticky.cta')}
-          </span>
-        </button>
-      )}
-
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="lead-modal-title"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)' }}
-          onClick={handleClose}
-        >
-          <div
-            className="relative w-full max-w-[480px] rounded-xl border p-6 md:p-8"
-            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={handleClose}
-              className="absolute top-4 end-4 min-w-[44px] min-h-[44px] rounded-lg border flex items-center justify-center"
-              style={{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
-              aria-label={isRTL ? 'إغلاق' : 'Close'}
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span
+                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                style={{ backgroundColor: 'var(--accent)' }}
+              />
+              <span
+                className="relative inline-flex rounded-full h-2.5 w-2.5"
+                style={{ backgroundColor: 'var(--accent)' }}
+              />
+            </span>
+            <ShieldCheck size={16} style={{ color: 'var(--accent)' }} className="shrink-0 transition-transform group-hover:scale-110" />
+            <span
+              className={`text-[12px] font-extrabold tracking-wide whitespace-nowrap ${isRTL ? '' : 'rotate-180'}`}
+              style={{
+                color: 'var(--text)',
+                fontFamily: font,
+                writingMode: 'vertical-rl',
+              }}
             >
-              <X size={18} aria-hidden="true" />
+              {t('sticky.cta')}
+            </span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* Main Lead Capture Modal */}
+      <AnimatePresence>
+        {isOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            {/* Backdrop with blur */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={handleClose}
+              className="absolute inset-0 bg-black/60 backdrop-blur-md"
+            />
+
+            {/* Modal Container: smoothly slides towards top corner on close */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.85, y: -20 }}
+              animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
+              exit={{
+                opacity: 0,
+                scale: 0.15,
+                x: isRTL ? '-44vw' : '44vw',
+                y: '-40vh',
+              }}
+              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              className="relative w-full max-w-[480px] rounded-3xl border overflow-hidden p-6 sm:p-8 z-10 glass-card shadow-2xl"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-h)',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.35), 0 0 40px var(--glow-teal)',
+              }}
+            >
+            {/* Top decorative gradient line */}
+            <div
+              className="absolute top-0 left-0 right-0 h-[3px]"
+              style={{
+                background: 'linear-gradient(90deg, var(--cyber-teal), var(--electric-blue), var(--accent))',
+              }}
+            />
+
+            {/* Close Button */}
+            <button
+              onClick={handleClose}
+              className="absolute top-5 end-5 w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:scale-110"
+              style={{ color: 'var(--text-muted)' }}
+              aria-label="Close"
+            >
+              <X size={18} />
             </button>
 
+            {/* Content Switcher */}
             {step === 'form' && (
               <div>
-                <div className="flex items-center gap-3 mb-6 pe-12">
+                <div className="flex items-center gap-3 mb-4">
                   <div
-                    className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--surface2)', color: 'var(--accent)' }}
                   >
-                    <ShieldCheck size={22} aria-hidden="true" />
+                    <ShieldCheck size={24} />
                   </div>
                   <div>
-                    <h2 id="lead-modal-title" className="type-h3">
+                    <h3 className="text-[20px] font-black" style={{ fontFamily: font, color: 'var(--text)' }}>
                       {isRTL ? 'توثيق الحساب والدخول' : 'Access Verification'}
-                    </h2>
-                    <p className="type-small" style={{ color: 'var(--text-sub)' }}>
+                    </h3>
+                    <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
                       {isRTL ? 'سجّل بياناتك لتصلك استشارتك التقنية ورمز الدخول' : 'Verify your details for instant access'}
                     </p>
                   </div>
                 </div>
 
-                <form onSubmit={handleSendOtp} className="space-y-4">
+                <form onSubmit={handleSendOtp} className="space-y-3.5 mt-5">
+                  {/* Name Input */}
                   <div>
-                    <label htmlFor="lead-name" className="block type-small font-semibold mb-2" style={{ color: 'var(--text)' }}>
+                    <label className="block text-[12px] font-bold mb-1.5" style={{ color: 'var(--text-sub)' }}>
                       {isRTL ? 'الاسم الكامل' : 'Full Name'}
                     </label>
                     <div className="relative">
                       <User
                         size={16}
-                        className="absolute top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="absolute top-1/2 -translate-y-1/2"
                         style={{ color: 'var(--text-muted)', [isRTL ? 'right' : 'left']: '14px' }}
-                        aria-hidden="true"
                       />
                       <input
-                        id="lead-name"
                         type="text"
                         required
                         maxLength={100}
                         autoComplete="name"
                         value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        onChange={e => setFormData({ ...formData, name: e.target.value })}
                         placeholder={isRTL ? 'مثال: محمد أحمد' : 'e.g. John Doe'}
-                        className="w-full min-h-[48px] rounded-lg border type-small"
+                        className="w-full rounded-xl border text-[14px] outline-none transition-all"
                         style={{
                           backgroundColor: 'var(--surface2)',
                           borderColor: 'var(--border)',
                           color: 'var(--text)',
-                          paddingInlineStart: '44px',
-                          paddingInlineEnd: '14px',
+                          padding: isRTL ? '11px 40px 11px 14px' : '11px 14px 11px 40px',
+                          fontFamily: font,
                         }}
                       />
                     </div>
                   </div>
 
+                  {/* Email Input */}
                   <div>
-                    <label htmlFor="lead-email" className="block type-small font-semibold mb-2" style={{ color: 'var(--text)' }}>
+                    <label className="block text-[12px] font-bold mb-1.5" style={{ color: 'var(--text-sub)' }}>
                       {isRTL ? 'البريد الإلكتروني' : 'Email Address'}
                     </label>
                     <div className="relative">
                       <Mail
                         size={16}
-                        className="absolute top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="absolute top-1/2 -translate-y-1/2"
                         style={{ color: 'var(--text-muted)', [isRTL ? 'right' : 'left']: '14px' }}
-                        aria-hidden="true"
                       />
                       <input
-                        id="lead-email"
                         type="email"
-                        dir="ltr"
                         required
                         maxLength={150}
                         autoComplete="email"
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        onChange={e => setFormData({ ...formData, email: e.target.value })}
                         placeholder="name@company.com"
-                        className="w-full min-h-[48px] rounded-lg border type-small"
+                        className="w-full rounded-xl border text-[14px] outline-none transition-all"
                         style={{
                           backgroundColor: 'var(--surface2)',
                           borderColor: 'var(--border)',
                           color: 'var(--text)',
-                          paddingInlineStart: '44px',
-                          paddingInlineEnd: '14px',
+                          padding: isRTL ? '11px 40px 11px 14px' : '11px 14px 11px 40px',
+                          fontFamily: font,
                         }}
                       />
                     </div>
                   </div>
 
+                  {/* WhatsApp Phone Input */}
                   <div>
-                    <label htmlFor="lead-phone" className="block type-small font-semibold mb-2" style={{ color: 'var(--text)' }}>
-                      {isRTL ? 'رقم الواتساب' : 'WhatsApp Phone Number'}
+                    <label className="block text-[12px] font-bold mb-1.5" style={{ color: 'var(--text-sub)' }}>
+                      {isRTL ? 'رقم الواتساب (لتصلك رسالة الرمز)' : 'WhatsApp Phone Number'}
                     </label>
                     <div className="relative">
                       <Phone
                         size={16}
-                        className="absolute top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="absolute top-1/2 -translate-y-1/2"
                         style={{ color: 'var(--text-muted)', [isRTL ? 'right' : 'left']: '14px' }}
-                        aria-hidden="true"
                       />
                       <input
-                        id="lead-phone"
                         type="tel"
                         required
                         dir="ltr"
                         maxLength={20}
                         autoComplete="tel"
                         value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        onChange={e => setFormData({ ...formData, phone: e.target.value })}
                         placeholder="+20 10 1234 5678"
-                        className="w-full min-h-[48px] rounded-lg border type-small"
+                        className="w-full rounded-xl border text-[14px] outline-none transition-all"
                         style={{
                           backgroundColor: 'var(--surface2)',
                           borderColor: 'var(--border)',
                           color: 'var(--text)',
-                          paddingInlineStart: '44px',
-                          paddingInlineEnd: '14px',
+                          padding: isRTL ? '11px 40px 11px 14px' : '11px 14px 11px 40px',
+                          fontFamily: font,
                         }}
                       />
                     </div>
                   </div>
 
+                  {/* Error Notification */}
                   {errorMessage && (
-                    <p className="type-small font-semibold text-center" role="alert" style={{ color: 'var(--danger)' }}>
+                    <p className="text-[12px] text-red-500 font-semibold pt-1 text-center">
                       {errorMessage}
                     </p>
                   )}
 
+                  {/* Submit Button */}
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary w-full min-h-[48px] rounded-lg type-small font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full mt-3 py-3.5 rounded-xl text-[14px] font-extrabold flex items-center justify-center gap-2 btn-primary-lime transition-all"
+                    style={{ fontFamily: font }}
                   >
                     {loading ? (
-                      <RefreshCw size={18} className="animate-spin" aria-hidden="true" />
+                      <RefreshCw size={17} className="animate-spin" />
                     ) : (
                       <>
-                        <span>{isRTL ? 'إرسال رمز التوثيق' : 'Send Verification Code'}</span>
-                        <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
+                        <span>{isRTL ? 'إرسال رمز التوثيق (OTP)' : 'Send Verification Code'}</span>
+                        <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} />
                       </>
                     )}
                   </button>
@@ -457,94 +523,97 @@ export default function LeadCaptureModal() {
               </div>
             )}
 
+            {/* Step 2: OTP Verification */}
             {step === 'otp' && (
               <div>
                 <div className="text-center mb-6">
                   <div
-                    className="w-12 h-12 rounded-lg mx-auto flex items-center justify-center mb-3"
-                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                    className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center mb-3"
+                    style={{ backgroundColor: 'var(--surface2)', color: 'var(--accent)' }}
                   >
-                    <Lock size={22} aria-hidden="true" />
+                    <Lock size={22} />
                   </div>
-                  <h2 id="lead-modal-title" className="type-h3 mb-2">
+                  <h3 className="text-[20px] font-black mb-1" style={{ fontFamily: font, color: 'var(--text)' }}>
                     {isRTL ? 'أدخل رمز التحقق' : 'Enter OTP Code'}
-                  </h2>
-                  <p className="type-small" style={{ color: 'var(--text-sub)' }}>
+                  </h3>
+                  <p className="text-[13px]" style={{ color: 'var(--text-sub)' }}>
                     {isRTL
-                      ? 'تم إرسال رمز مكون من 4 أرقام إلى:'
-                      : 'A 4-digit code was sent to:'}{' '}
-                    <span className="font-bold bidi-ltr block mt-1" style={{ color: 'var(--accent)' }}>
+                      ? `تم إرسال رمز مكون من 4 أرقام إلى واتساب وبريدك: `
+                      : `A 4-digit code was sent to your WhatsApp & Email: `}
+                    <span className="font-bold text-[var(--accent)] block dir-ltr mt-0.5">
                       {formData.phone || formData.email}
                     </span>
                   </p>
                 </div>
 
                 <form onSubmit={handleVerifyOtp} className="space-y-6">
-                  <div className="flex justify-center items-center gap-3" dir="ltr">
+                  {/* 4-Boxes OTP Input */}
+                  <div className="flex justify-center items-center gap-3 dir-ltr">
                     {otp.map((digit, idx) => (
                       <input
                         key={idx}
-                        ref={(el) => {
-                          otpInputsRef.current[idx] = el
-                        }}
+                        ref={el => { otpInputsRef.current[idx] = el }}
                         type="text"
                         inputMode="numeric"
                         maxLength={1}
                         value={digit}
-                        aria-label={isRTL ? `الرقم ${idx + 1} من رمز التحقق` : `OTP digit ${idx + 1}`}
-                        onChange={(e) => handleOtpChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        onChange={e => handleOtpChange(idx, e.target.value)}
+                        onKeyDown={e => handleOtpKeyDown(idx, e)}
                         onPaste={handleOtpPaste}
-                        className="w-14 h-14 rounded-lg border text-center text-[22px] font-bold"
+                        className="w-14 h-14 rounded-2xl border text-center text-[22px] font-black outline-none transition-all"
                         style={{
                           backgroundColor: 'var(--surface2)',
                           borderColor: digit ? 'var(--accent)' : 'var(--border)',
                           color: 'var(--text)',
+                          boxShadow: digit ? '0 0 16px var(--glow)' : 'none',
                         }}
                       />
                     ))}
                   </div>
 
                   {errorMessage && (
-                    <p className="type-small font-semibold text-center" role="alert" style={{ color: 'var(--danger)' }}>
+                    <p className="text-[12px] text-red-500 font-semibold text-center">
                       {errorMessage}
                     </p>
                   )}
 
+                  {/* Verify Button */}
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary w-full min-h-[48px] rounded-lg type-small font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full py-3.5 rounded-xl text-[14px] font-extrabold flex items-center justify-center gap-2 btn-primary-lime transition-all"
+                    style={{ fontFamily: font }}
                   >
                     {loading ? (
-                      <RefreshCw size={18} className="animate-spin" aria-hidden="true" />
+                      <RefreshCw size={17} className="animate-spin" />
                     ) : (
                       <span>{isRTL ? 'تأكيد ودخول' : 'Confirm & Access'}</span>
                     )}
                   </button>
 
-                  <div className="flex items-center justify-between type-small" style={{ color: 'var(--text-muted)' }}>
+                  {/* Resend & Timer */}
+                  <div className="flex items-center justify-between text-[12px] pt-1" style={{ color: 'var(--text-muted)' }}>
                     <button
                       type="button"
                       onClick={() => setStep('form')}
-                      className="min-h-[44px] hover:underline"
+                      className="hover:underline"
                       style={{ color: 'var(--text-sub)' }}
                     >
-                      {isRTL ? 'تعديل البيانات' : 'Change details'}
+                      {isRTL ? 'تعديل البيانات؟' : 'Change details?'}
                     </button>
 
                     {canResend ? (
                       <button
                         type="button"
                         onClick={handleResend}
-                        className="min-h-[44px] font-bold hover:underline"
+                        className="font-bold hover:underline"
                         style={{ color: 'var(--accent)' }}
                       >
                         {isRTL ? 'إعادة إرسال الرمز' : 'Resend Code'}
                       </button>
                     ) : (
                       <span>
-                        {isRTL ? `إعادة الإرسال بعد ${timer} ث` : `Resend in ${timer}s`}
+                        {isRTL ? `إعادة الإرسال بعد ${timer} ثانية` : `Resend in ${timer}s`}
                       </span>
                     )}
                   </div>
@@ -552,27 +621,33 @@ export default function LeadCaptureModal() {
               </div>
             )}
 
+            {/* Step 3: Success State */}
             {step === 'success' && (
-              <div className="py-8 text-center">
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="py-8 text-center"
+              >
                 <div
-                  className="w-16 h-16 rounded-full mx-auto flex items-center justify-center mb-4"
-                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  className="w-16 h-16 rounded-full mx-auto flex items-center justify-center mb-4 text-[#88E03F]"
+                  style={{ backgroundColor: 'rgba(136, 224, 63, 0.15)' }}
                 >
-                  <CheckCircle2 size={32} aria-hidden="true" />
+                  <CheckCircle2 size={36} />
                 </div>
-                <h2 id="lead-modal-title" className="type-h3 mb-2">
-                  {isRTL ? 'تم التوثيق بنجاح' : 'Verified Successfully'}
-                </h2>
-                <p className="type-small" style={{ color: 'var(--text-sub)' }}>
+                <h3 className="text-[22px] font-black mb-2" style={{ fontFamily: font, color: 'var(--text)' }}>
+                  {isRTL ? 'تم التوثيق بنجاح! مرحباً بك' : 'Verified Successfully!'}
+                </h3>
+                <p className="text-[14px]" style={{ color: 'var(--text-sub)' }}>
                   {isRTL
                     ? 'شكراً لك، تم حفظ بياناتك وسيقوم فريقنا بالتواصل معك فوراً.'
-                    : 'Your information is verified. Our team will reach out shortly.'}
+                    : 'Your information is verified. Enjoy full access to Atomize-AI.'}
                 </p>
-              </div>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         </div>
       )}
+    </AnimatePresence>
     </>
   )
 }

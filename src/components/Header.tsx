@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useThemeContext } from '../context/ThemeContext'
 import ThemeSwitcher from './ThemeSwitcher'
 import LanguageToggle from './LanguageToggle'
 import AtomizeLogo from './AtomizeLogo'
+import { socialLinks } from '../data/socials'
 
 const navLinks = [
   { key: 'portfolio', href: '#portfolio' },
   { key: 'services', href: '#services' },
+  { key: 'techStack', href: '#tech-stack' },
   { key: 'process', href: '#process' },
   { key: 'whyUs', href: '#why-us' },
   { key: 'contact', href: '#contact' },
@@ -15,125 +19,185 @@ const navLinks = [
 
 export default function Header() {
   const { t } = useTranslation()
+  const { isRTL } = useThemeContext()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 16)
-    window.addEventListener('scroll', handleScroll, { passive: true })
+    const handleScroll = () => setScrolled(window.scrollY > 40)
+    window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [menuOpen])
 
   return (
     <>
       <header
-        className="sticky top-0 left-0 right-0 z-50 border-b transition-colors"
-        style={{
-          backgroundColor: 'var(--bg)',
-          borderBottomColor: scrolled ? 'var(--border)' : 'transparent',
-        }}
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+          scrolled
+            ? 'backdrop-blur-md border-b'
+            : 'bg-transparent'
+        }`}
+        style={scrolled ? {
+          backgroundColor: 'rgba(var(--bg-rgb, 5,5,5), 0.92)',
+          borderBottomColor: 'var(--border)',
+          backdropFilter: 'blur(16px)',
+          background: 'color-mix(in srgb, var(--bg) 88%, transparent)',
+        } : {}}
       >
-        <div className="section-container h-[64px] flex items-center justify-between gap-4">
-          <a href="#hero" className="shrink-0 flex items-center min-h-[44px]" aria-label="Atomize-AI">
-            <AtomizeLogo size={32} />
+        <div className="max-w-[1400px] mx-auto px-[clamp(16px,4vw,48px)] h-[72px] flex items-center justify-between gap-4">
+          {/* Official Atomize-AI Brand Logo */}
+          <a href="#" className="shrink-0 group">
+            <AtomizeLogo size={36} />
           </a>
 
-          <nav className="hidden lg:flex items-center gap-6" aria-label={t('nav.services')}>
+          {/* Desktop Nav */}
+          <nav className="hidden lg:flex items-center gap-6">
             {navLinks.map((link) => (
               <a
                 key={link.key}
                 href={link.href}
-                className="type-small font-semibold inline-flex items-center min-h-[44px] transition-colors hover:text-[var(--accent)]"
-                style={{ color: 'var(--text-sub)' }}
+                className="text-[13px] font-semibold transition-colors duration-200 relative group"
+                style={{ color: 'var(--text-sub)', fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif" }}
+                onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-sub)')}
               >
                 {t(`nav.${link.key}`)}
+                <span
+                  className="absolute -bottom-1 left-1/2 w-0 h-[2px] group-hover:w-full group-hover:left-0 transition-all duration-300"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
               </a>
             ))}
           </nav>
 
+          {/* Right Controls */}
           <div className="hidden md:flex items-center gap-3">
+            {/* Social Icons */}
+            <div className="flex items-center gap-2 me-2">
+              {socialLinks.map(({ icon: Icon, href, label }) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-all duration-200 hover:scale-110 p-1.5 rounded-lg border flex items-center justify-center"
+                  style={{ color: 'var(--text-sub)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.color = 'var(--accent)'
+                    e.currentTarget.style.borderColor = 'var(--border-h)'
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.color = 'var(--text-sub)'
+                    e.currentTarget.style.borderColor = 'var(--border)'
+                  }}
+                >
+                  <Icon size={16} />
+                </a>
+              ))}
+            </div>
+
             <LanguageToggle />
             <ThemeSwitcher />
+
             <a
               href="#contact"
-              className="btn-primary inline-flex items-center px-4 rounded-lg type-small font-bold shrink-0"
+              className="text-[13px] font-extrabold tracking-wide uppercase px-6 py-2.5 rounded-full transition-all duration-300 btn-primary-lime shrink-0 shadow-lg"
+              style={{
+                fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif",
+              }}
             >
               {t('nav.getStarted')}
             </a>
           </div>
 
+          {/* Mobile Hamburger */}
           <button
-            type="button"
-            className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg border"
-            style={{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+            className="lg:hidden p-2 transition-colors"
+            style={{ color: 'var(--text)' }}
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav-drawer"
           >
-            <Menu size={22} aria-hidden="true" />
+            <Menu size={24} />
           </button>
         </div>
       </header>
 
-      {menuOpen && (
-        <div
-          id="mobile-nav-drawer"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex flex-col p-6"
-          style={{ backgroundColor: 'var(--bg)' }}
-        >
-          <div className="flex items-center justify-between mb-8">
-            <AtomizeLogo size={32} />
+      {/* Mobile Menu */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-6"
+            style={{ backgroundColor: 'var(--bg)' }}
+          >
             <button
-              type="button"
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg border"
-              style={{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+              className="absolute top-5 right-5 p-2"
+              style={{ color: 'var(--text)' }}
               onClick={() => setMenuOpen(false)}
-              aria-label="Close menu"
             >
-              <X size={22} aria-hidden="true" />
+              <X size={28} />
             </button>
-          </div>
 
-          <nav className="flex flex-col gap-2">
-            {navLinks.map((link) => (
-              <a
+            {/* Mobile Social Row */}
+            <div className="flex items-center gap-4 mb-2">
+              {socialLinks.map(({ icon: Icon, href, label }) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-all hover:scale-110"
+                  style={{ color: 'var(--text-sub)' }}
+                >
+                  <Icon size={20} />
+                </a>
+              ))}
+            </div>
+
+            {navLinks.map((link, i) => (
+              <motion.a
                 key={link.key}
                 href={link.href}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.07, duration: 0.4, ease: [0.2, 0, 0, 1] }}
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center min-h-[48px] px-4 rounded-lg type-h3 transition-colors hover:bg-[var(--surface)]"
-                style={{ color: 'var(--text)' }}
+                className="text-[28px] font-bold transition-colors duration-200"
+                style={{
+                  fontFamily: isRTL ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif",
+                  color: 'var(--text)',
+                }}
+                onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'var(--text)')}
               >
                 {t(`nav.${link.key}`)}
-              </a>
+              </motion.a>
             ))}
-          </nav>
 
-          <div className="flex items-center gap-3 mt-8">
-            <LanguageToggle />
-            <ThemeSwitcher />
-          </div>
+            <div className="flex items-center gap-3 mt-4">
+              <LanguageToggle />
+              <ThemeSwitcher />
+            </div>
 
-          <a
-            href="#contact"
-            onClick={() => setMenuOpen(false)}
-            className="btn-primary mt-6 inline-flex items-center justify-center px-6 rounded-lg type-small font-bold"
-          >
-            {t('nav.getStarted')}
-          </a>
-        </div>
-      )}
+            <motion.a
+              href="#contact"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45, duration: 0.4 }}
+              onClick={() => setMenuOpen(false)}
+              className="mt-2 text-[14px] font-bold tracking-[0.05em] uppercase px-8 py-3.5 rounded-full"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--bg)' }}
+            >
+              {t('nav.getStarted')}
+            </motion.a>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }
